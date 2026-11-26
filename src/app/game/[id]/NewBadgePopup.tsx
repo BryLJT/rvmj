@@ -25,9 +25,20 @@ function badgeMeaning({ key, handName }: ShownBadge): string {
  * there is nothing to lose by leaving early.
  *
  * Focus handling follows GameChoiceDialog: the heading takes focus (on open and on every new
- * badge, so each is read out), Tab stays inside, and focus goes back to the opener on close.
+ * badge, so each is read out) and Tab stays inside. On close, focus goes to `returnFocusTo()`
+ * (the result screen names its badges card, or its title). The opener is only a fallback, and
+ * only while it is still on the page: this pop-up opens by itself when a realtime read lands, so
+ * the "opener" is usually <body>, or a button the end-game flow has since taken away.
+ *
+ * Escape is heard on the whole document, for the same reason: nothing guarantees focus is
+ * inside the dialog when somebody reaches for it.
  */
-export function NewBadgePopup({ badges, onClose }: { badges: ShownBadge[]; onClose: () => void }) {
+export function NewBadgePopup({ badges, onClose, returnFocusTo }: {
+  badges: ShownBadge[];
+  onClose: () => void;
+  /** Where focus should land once the pop-up has gone. */
+  returnFocusTo?: () => HTMLElement | null;
+}) {
   const eyebrowId = useId();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -37,19 +48,34 @@ export function NewBadgePopup({ badges, onClose }: { badges: ShownBadge[]; onClo
   const last = index === badges.length - 1;
   const label = badgeLabel(badge.key, badge.handName);
 
+  // Latest props, read from effects that run once: a parent re-render must not re-arm them.
+  const onCloseRef = useRef(onClose);
+  const returnFocusRef = useRef(returnFocusTo);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    returnFocusRef.current = returnFocusTo;
+  });
+
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => opener?.focus();
+    return () => {
+      const target = returnFocusRef.current?.() ?? (opener?.isConnected ? opener : null);
+      target?.focus();
+    };
   }, []);
   useEffect(() => { titleRef.current?.focus(); }, [index]);
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
+  useEffect(() => {
+    const onEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
       event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
+      onCloseRef.current();
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, []);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Tab') return;
     event.stopPropagation();
     const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);

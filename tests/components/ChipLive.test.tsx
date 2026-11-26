@@ -937,6 +937,8 @@ describe('ChipLive new badges on the result screen (spec 5.3)', () => {
     expect(within(seng).getByText('Thirteen Wonders')).toBeDefined();
     expect(within(bryan).getByText('Reached +1,000')).toBeDefined();
     expect(within(bryan).getByText('50 games')).toBeDefined();
+    // explicit role: Tailwind's list-style none would cost the lists their semantics in Safari
+    expect(region.querySelectorAll('ul:not([role="list"])')).toHaveLength(0);
     // a revisit never replays the announcement
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -1032,6 +1034,55 @@ describe('ChipLive new badges on the result screen (spec 5.3)', () => {
 
     expect(screen.queryByText('New badges at this table')).toBeNull();
     expect(screen.queryAllByRole('img').filter((img) => img.classList.contains('badge-sprite'))).toHaveLength(0);
+  });
+
+  it.each([
+    ['Nice', () => fireEvent.click(screen.getByRole('button', { name: 'Nice' }))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['the backdrop', () => fireEvent.mouseDown(screen.getByTestId('new-badge-backdrop'))],
+  ])('puts focus on the badges card heading when the pop-up closes with %s', async (_how, close) => {
+    earned({ p2: [EARNED.p2[0]] });
+    await seeItEnd();
+    await screen.findByRole('dialog');
+    close();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(within(card()).getByRole('heading', { name: 'New badges at this table' }));
+  });
+
+  // One failed badge read must not lose the moment: the next successful read still announces.
+  it('stays armed after a failed badge read', async () => {
+    earned(EARNED);
+    vi.mocked(getMatchBadges).mockResolvedValueOnce({ status: 'failed' });
+    await seeItEnd();
+    await waitFor(() => expect(getMatchBadges).toHaveBeenCalledTimes(1));
+    await flush();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('New badge · 1 of 2')).toBeDefined();
+  });
+
+  // The phone that ends the match is watching too: its last confirmation calls endChipGame and
+  // router.refresh(), and the games UPDATE that follows reaches it like everyone else.
+  it('announces on the phone that ended the match', async () => {
+    earned(EARNED);
+    const stacks = { E: { ...PER_PLAYER }, S: { ...PER_PLAYER }, W: { ...PER_PLAYER }, N: { ...PER_PLAYER } };
+    db.game = { pending_counts: stacks, pending_proposed_by: null, status: 'active', last_activity_at: '2026-08-19T10:00:00.000Z' };
+    const { rerender } = render(view('active'));
+    expect(await screen.findByRole('dialog', { name: 'The table count' })).toBeDefined();
+
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    await serverUpdate();
+    expect(navigation.router.refresh).toHaveBeenCalled();
+    rerender(view('ended')); // what router.refresh() hands back
+    await flush();
+
+    expect(screen.queryByRole('dialog', { name: 'The table count' })).toBeNull();
+    const dialog = await screen.findByRole('dialog', { name: /New badge/ });
+    expect(within(dialog).getByRole('heading', { name: 'Reached +1,000' })).toBeDefined();
+    expect(screen.getByText('+120')).toBeDefined();
   });
 
   it('drops an unanswered pop-up when the match is reopened under it', async () => {

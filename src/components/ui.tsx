@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import type { Seat } from '../lib/engine/types';
 
 const seats: Record<Seat, string> = { E: 'East', S: 'South', W: 'West', N: 'North' };
@@ -26,8 +26,10 @@ export function BrandMark() {
   );
 }
 
-export function PageHeader({ title, description, eyebrow, backHref, trailing }: {
+export function PageHeader({ title, description, eyebrow, backHref, trailing, titleRef }: {
   title: string; description?: string; eyebrow?: string; backHref?: string; trailing?: ReactNode;
+  /** Given, the title also takes programmatic focus (tabIndex -1), e.g. as a dialog's return point. */
+  titleRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
     <header className="mb-7">
@@ -37,7 +39,7 @@ export function PageHeader({ title, description, eyebrow, backHref, trailing }: 
           `mt-3` moves from the heading to this row so a header with no trailing action lays out
           exactly as it did before. */}
       <div className="mt-3 flex items-start justify-between gap-4">
-        <h1 className="max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.04em] sm:text-4xl">{title}</h1>
+        <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.04em] sm:text-4xl">{title}</h1>
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </div>
       {description ? <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">{description}</p> : null}
@@ -74,8 +76,10 @@ export function PlayerRow({ seat, name, isMe = false, trailing, nameExtra, muted
   return (
     <li className="flex min-h-16 items-center gap-3 border-b border-divider py-2 last:border-b-0">
       <SeatBadge seat={seat} />
-      {/* Without an extra the name line is exactly the plain paragraph it always was. */}
-      <div className="min-w-0 flex-1">{nameExtra ? <div className="flex min-w-0 items-center gap-2"><div className="min-w-0">{nameText}</div><div className="flex shrink-0 items-center gap-1">{nameExtra}</div></div> : nameText}<p className="text-xs text-muted">{seats[seat]}</p></div>
+      {/* Without an extra the name line is exactly the plain paragraph it always was. With one,
+          the name never gives up width to it (it truncates only against the whole line), and the
+          extra drops to a line of its own, wrapping there too, when both do not fit side by side. */}
+      <div className="min-w-0 flex-1">{nameExtra ? <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><div className="max-w-full shrink-0">{nameText}</div><div className="flex max-w-full shrink-0 flex-wrap items-center gap-1">{nameExtra}</div></div> : nameText}<p className="text-xs text-muted">{seats[seat]}</p></div>
       {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </li>
   );

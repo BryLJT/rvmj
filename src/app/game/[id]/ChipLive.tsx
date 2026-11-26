@@ -96,6 +96,9 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
   // stays armed until a badge read succeeds, so one failed read does not lose the moment.
   const lastReadStatusRef = useRef<'active' | 'ended' | null>(null);
   const announceRef = useRef(false);
+  // Where focus lands when the pop-up closes: the badges card, or the page title without one.
+  const badgesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const supabase = createClient();
 
   // Mount, (re)SUBSCRIBE, realtime and foreground can all have a read in flight at once. Without
@@ -276,6 +279,7 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
           that is precisely the moment somebody wants out of this screen. */}
       <PageHeader
         title={ended ? 'Final result' : 'Chip game in progress'}
+        titleRef={titleRef}
         description={ended ? undefined : 'The chips settle every hand at the table. The app stays out of the way until you count up.'}
         trailing={ended ? <ActionLink href="/" variant="secondary">Leaderboard</ActionLink> : undefined}
       />
@@ -304,7 +308,7 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
         ))}
       </ul>
 
-      {showFinals && matchBadges ? <NewBadgesCard players={players} byPlayer={matchBadges} /> : null}
+      {showFinals && matchBadges ? <NewBadgesCard players={players} byPlayer={matchBadges} headingRef={badgesHeadingRef} /> : null}
 
       {syncState === 'checking' && (
         <StatusMessage tone="info" className="mt-5">Checking the latest table state…</StatusMessage>
@@ -362,7 +366,10 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
           syncBlocked={!ready} isSyncBlocked={() => syncBlockedRef.current} syncError={syncError}
           onClose={() => setLoggerOpen(false)} />
       )}
-      {showFinals && announcing ? <NewBadgePopup badges={announcing} onClose={() => setAnnouncing(null)} /> : null}
+      {showFinals && announcing ? (
+        <NewBadgePopup badges={announcing} onClose={() => setAnnouncing(null)}
+          returnFocusTo={() => badgesHeadingRef.current ?? titleRef.current} />
+      ) : null}
       {endOpen && !ended && (
         <ChipEndFlow gameId={gameId} players={players} me={me} onClose={() => setEndOpen(false)} />
       )}

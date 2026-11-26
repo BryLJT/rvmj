@@ -56,6 +56,20 @@ describe('Refined Tile Club primitives', () => {
     expect(nameLine.contains(screen.getByText('East'))).toBe(false);
   });
 
+  // On a 375px phone three or more 32px badges used to squeeze the name to nothing. The name
+  // now never gives up width to the badges; the badge group drops to a line of its own instead.
+  it('wraps the extras under the name rather than squeezing the name', () => {
+    render(<PlayerRow seat="E" name="Bryan" nameExtra={<span>badges</span>} />);
+    const name = screen.getByText('Bryan').parentElement!;
+    const group = screen.getByText('badges').parentElement!;
+    const line = name.parentElement!;
+    expect(line).toBe(group.parentElement);
+    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap']));
+    expect(name.className.split(' ')).toEqual(expect.arrayContaining(['shrink-0', 'max-w-full']));
+    expect(name.className.split(' ')).not.toContain('min-w-0');
+    expect(group.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'max-w-full']));
+  });
+
   it('uses alert semantics only for failures', () => {
     const { rerender } = render(<StatusMessage tone="warning">Recount the $10 chips.</StatusMessage>);
     expect(screen.getByRole('status')).toBeDefined();
@@ -101,5 +115,17 @@ describe('Refined Tile Club primitives', () => {
     expect(screen.getByRole('heading', { name: 'Table setup' })).toBeDefined();
     expect(screen.getByText('Deal each player this stack.')).toBeDefined();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('makes the title focusable from code only when asked to', () => {
+    const ref = { current: null as HTMLHeadingElement | null };
+    const { rerender } = render(<PageHeader title="Final result" />);
+    expect(screen.getByRole('heading', { name: 'Final result' }).hasAttribute('tabindex')).toBe(false);
+    rerender(<PageHeader title="Final result" titleRef={ref} />);
+    const heading = screen.getByRole('heading', { name: 'Final result' });
+    expect(ref.current).toBe(heading);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    heading.focus();
+    expect(document.activeElement).toBe(heading);
   });
 });

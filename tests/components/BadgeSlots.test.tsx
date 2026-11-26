@@ -169,8 +169,27 @@ describe('BadgeSlots', () => {
     expect(within(notYet).getByText('86 more games')).toBeDefined();
     expect(within(notYet).getAllByText('Best so far +1,267')).toHaveLength(3);
     expect(within(notYet).getByText('Not won yet')).toBeDefined();
-    expect(within(notYet).getByRole('img', { name: 'Nine Gates' })).toBeDefined();
-    expect(within(notYet).queryByRole('img', { name: 'Thirteen Wonders' })).toBeNull();
+    expect(within(notYet).getByText('Nine Gates')).toBeDefined();
+    expect(within(notYet).queryByText('Thirteen Wonders')).toBeNull();
+  });
+
+  // The visible name already says what the badge is; a labelled picture beside it made a screen
+  // reader say every name twice. Same split as the result screen's badges card, the other way round.
+  it('names each badge not earned yet once, in words, with the picture hidden', () => {
+    show();
+    const notYet = screen.getByRole('list', { name: 'Not earned yet' });
+    expect(within(notYet).queryAllByRole('img')).toEqual([]);
+    const sprite = notYet.querySelector('.badge-sprite')!;
+    expect(sprite).not.toBeNull();
+    expect(sprite.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(within(notYet).getByText('Nine Gates').closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('keeps list semantics on the badge lists for Safari VoiceOver', () => {
+    show();
+    for (const name of ['Badges', 'Earned', 'Not earned yet']) {
+      expect(screen.getByRole('list', { name }).getAttribute('role')).toBe('list');
+    }
   });
 
   it('shows a best total at or below zero as returned, signed', () => {

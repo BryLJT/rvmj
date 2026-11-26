@@ -133,7 +133,7 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
         <p className={`truncate text-xs font-semibold ${house ? '' : 'text-muted'}`}>{house ? house.name : NO_HOUSE_LABEL}</p>
         <p className={`truncate text-xs ${house ? '' : 'text-muted'}`}>{`${progress.gamesPlayed} game${progress.gamesPlayed === 1 ? '' : 's'}`}</p>
         {shown.length > 0 ? (
-          <ul aria-label="Badges" className="mt-1 flex flex-wrap gap-1">
+          <ul role="list" aria-label="Badges" className="mt-1 flex flex-wrap gap-1">
             {shown.map((badge) => (
               <li key={badge.key}><BadgeSprite badgeKey={badge.key} handName={badge.handName} size={32} label={label(badge)} /></li>
             ))}
@@ -171,7 +171,7 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
       {earned.length > 0 ? (
         <>
           <h3 className="mt-6 text-sm font-bold">Earned</h3>
-          <ul aria-label="Earned" className="mt-2 grid grid-cols-2 gap-2">
+          <ul role="list" aria-label="Earned" className="mt-2 grid grid-cols-2 gap-2">
             {earned.map((badge) => {
               const at = slots.indexOf(badge.key);
               const status = at === -1 ? 'Not shown' : `In slot ${at + 1}`;
@@ -197,10 +197,11 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
       {notEarned.length > 0 ? (
         <>
           <h3 className="mt-6 text-sm font-bold">Not earned yet</h3>
-          <ul aria-label="Not earned yet" className="mt-2 grid grid-cols-2 gap-2">
+          <ul role="list" aria-label="Not earned yet" className="mt-2 grid grid-cols-2 gap-2">
             {notEarned.map((badge) => (
               <li key={badge.key} className="flex items-center gap-3 rounded-[12px] border border-dashed border-divider p-2">
-                <span className="opacity-40 grayscale"><BadgeSprite badgeKey={badge.key} handName={badge.handName} size={64} label={label(badge)} /></span>
+                {/* The name beside it is what a screen reader reads; the picture would say it again. */}
+                <span aria-hidden="true" className="opacity-40 grayscale"><BadgeSprite badgeKey={badge.key} handName={badge.handName} size={64} label={label(badge)} /></span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-muted [overflow-wrap:anywhere]">{label(badge)}</span>
                   <span className="block text-xs text-muted">{progressText(badge.key, progress)}</span>

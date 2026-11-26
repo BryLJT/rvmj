@@ -74,4 +74,59 @@ describe('NewBadgePopup', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  // Focus is usually on <body> (the result arrived by realtime, nobody tapped anything), so
+  // Escape has to work from outside the dialog as well, and only while the pop-up is up.
+  it('closes on Escape pressed anywhere on the page, and stops listening once gone', () => {
+    const onClose = vi.fn();
+    const { unmount } = render(<NewBadgePopup badges={two} onClose={onClose} />);
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+    unmount();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  describe('where focus goes when it closes', () => {
+    function Harness({ target, open }: { target: 'card' | 'none'; open: boolean }) {
+      return (
+        <>
+          {target === 'card' ? <h2 tabIndex={-1} data-testid="target">New badges at this table</h2> : null}
+          <button type="button">Opener</button>
+          {open ? (
+            <NewBadgePopup badges={two} onClose={() => {}}
+              returnFocusTo={() => document.querySelector<HTMLElement>('[data-testid="target"]')} />
+          ) : null}
+        </>
+      );
+    }
+
+    it('goes to the place it names, not back to <body>', () => {
+      const { rerender } = render(<Harness target="card" open />);
+      rerender(<Harness target="card" open={false} />);
+      expect(document.activeElement).toBe(screen.getByTestId('target'));
+    });
+
+    it('falls back to the opener when that is still on the page', () => {
+      const { rerender } = render(<Harness target="none" open={false} />);
+      screen.getByRole('button', { name: 'Opener' }).focus();
+      rerender(<Harness target="none" open />);
+      rerender(<Harness target="none" open={false} />);
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Opener' }));
+    });
+
+    it('does not try to focus an opener that has left the page', () => {
+      const gone = document.createElement('button');
+      document.body.appendChild(gone);
+      gone.focus();
+      const focus = vi.spyOn(gone, 'focus');
+      const { unmount } = render(<NewBadgePopup badges={two} onClose={() => {}} />);
+      gone.remove();
+      unmount();
+      expect(focus).not.toHaveBeenCalled();
+    });
+  });
 });

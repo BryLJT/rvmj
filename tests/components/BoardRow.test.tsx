@@ -158,6 +158,12 @@ describe('leaderboard row', () => {
     expect(screen.getByRole('list', { name: 'Badges' }).className).toMatch(/\bflex-wrap\b/);
   });
 
+  /** Tailwind's list-style: none makes Safari VoiceOver drop list semantics without an explicit role. */
+  it('keeps list semantics on the badge line', () => {
+    row({ badges: [{ key: 'games_50', handName: null }] });
+    expect(screen.getByRole('list', { name: 'Badges' }).getAttribute('role')).toBe('list');
+  });
+
   it('renders a row with no badges exactly as before', () => {
     const { container: before } = row();
     const markup = before.innerHTML;
