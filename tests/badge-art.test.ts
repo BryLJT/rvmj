@@ -37,7 +37,8 @@ describe('badge art catalogue (spec 7.1)', () => {
   });
 
   it('a legendary hand with no art yet, or no name, gets the generic legendary badge', () => {
-    expect(badgeArt('legendary_x', 'Nine Gates')).toEqual(GENERIC_LEGENDARY);
+    // A made-up hand on purpose: drawing art for a real one later must not break this case.
+    expect(badgeArt('legendary_x', 'Zz Fictional Test Hand')).toEqual(GENERIC_LEGENDARY);
     expect(badgeArt('legendary_x', null)).toEqual(GENERIC_LEGENDARY);
   });
 
@@ -56,4 +57,3 @@ it('has art for exactly the ladder steps the database earns', () => {
   expect(sql).toContain('(values (50), (100), (150), (200))');
   expect(sql).toContain('(values (500), (1000), (1500), (2000))');
 });
-
