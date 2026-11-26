@@ -1,0 +1,113 @@
+'use server';
+import { createServerSupabase } from '../supabase/server';
+import { createAdminClient } from '../supabase/admin';
+import { LADDER_ART } from '../badge-art';
+// A 'use server' file may export nothing but async functions, so the result types live in ../badges.
+import type { MyBadgesResult, SaveBadgeSlotsResult, ShownBadge } from '../badges';
+
+const SLOT_COUNT = 5;
+
+/** The exact texts set_badge_slots raises (0022). Each is the player's arrangement being refused. */
+const REFUSALS = new Set(['badge not earned', 'badge placed twice', 'five slots expected', 'no such player']);
+
+const LADDER_ORDER = Object.keys(LADDER_ART);
+
+/** Games steps, then winnings steps, each low to high; then legendary hands by name. */
+function catalogueOrder(a: ShownBadge, b: ShownBadge): number {
+  const ia = LADDER_ORDER.indexOf(a.key);
+  const ib = LADDER_ORDER.indexOf(b.key);
+  if (ia !== -1 || ib !== -1) return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
+  return (a.handName ?? '').localeCompare(b.handName ?? '') || a.key.localeCompare(b.key);
+}
+
+function fail(message: string): { status: 'failed' } {
+  console.error('[badges]', message);
+  return { status: 'failed' };
+}
+
+/**
+ * Everything Settings needs to draw "Your badges", for the signed-in player only. Like renameMe,
+ * this takes no player id: identity comes from the session cookie and nowhere else.
+ */
+export async function getMyBadges(): Promise<MyBadgesResult> {
+  try {
+    const supabase = await createServerSupabase();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { status: 'expired' };
+
+    const admin = createAdminClient();
+    const [earnedRead, displayedRead, progressRead, savedRead, handsRead] = await Promise.all([
+      admin.rpc('player_badges', { p_player_ids: [user.id] }),
+      admin.rpc('displayed_badges', { p_player_ids: [user.id] }),
+      admin.rpc('badge_progress', { p_player_id: user.id }),
+      admin.from('player_badge_slots').select('slots').eq('player_id', user.id).maybeSingle(),
+      admin.from('notable_hands').select('id, name').eq('rarity', 'legendary').order('name').order('id'),
+    ]);
+    for (const read of [earnedRead, displayedRead, progressRead, savedRead, handsRead]) {
+      if (read.error) return fail(read.error.message);
+    }
+
+    const earned = ((earnedRead.data ?? []) as Record<string, unknown>[])
+      .filter((row) => typeof row.badge_key === 'string')
+      .map((row) => ({ key: row.badge_key as string, handName: typeof row.hand_name === 'string' ? row.hand_name : null }))
+      .sort(catalogueOrder);
+
+    // Padded by slot NUMBER, not compacted: a saved empty slot stays where the player left it.
+    const displayed: (ShownBadge | null)[] = Array(SLOT_COUNT).fill(null);
+    for (const row of (displayedRead.data ?? []) as Record<string, unknown>[]) {
+      const slot = Number(row.slot);
+      if (!Number.isInteger(slot) || slot < 1 || slot > SLOT_COUNT || typeof row.badge_key !== 'string') continue;
+      displayed[slot - 1] = { key: row.badge_key, handName: typeof row.hand_name === 'string' ? row.hand_name : null };
+    }
+
+    const progressRow = (Array.isArray(progressRead.data) ? progressRead.data[0] : progressRead.data) as
+      { games_played?: unknown; best_total?: unknown } | null | undefined;
+
+    const savedSlots = (savedRead.data as { slots?: unknown } | null)?.slots;
+    const saved = Array.isArray(savedSlots)
+      ? Array.from({ length: SLOT_COUNT }, (_, i) => (typeof savedSlots[i] === 'string' ? savedSlots[i] as string : null))
+      : null;
+
+    const legendaryCatalogue = ((handsRead.data ?? []) as { id: unknown; name: unknown }[])
+      .filter((hand) => typeof hand.id === 'string' && typeof hand.name === 'string')
+      .map((hand) => ({ key: `legendary_${hand.id as string}`, handName: hand.name as string }));
+
+    return {
+      status: 'ok',
+      earned,
+      legendaryCatalogue,
+      saved,
+      displayed,
+      progress: { gamesPlayed: Number(progressRow?.games_played) || 0, bestTotal: Number(progressRow?.best_total) || 0 },
+    };
+  } catch (cause) {
+    return fail(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
+/**
+ * Save the signed-in player's five slots, or null to go back to automatic. The slots are untrusted:
+ * their shape is checked here, and the database checks every placed badge is earned. Any refusal
+ * is `invalid`; the refusal text is for the operator, never shown to a player.
+ */
+export async function saveBadgeSlots(slots: (string | null)[] | null): Promise<SaveBadgeSlotsResult> {
+  try {
+    if (slots !== null && (!Array.isArray(slots) || slots.length !== SLOT_COUNT
+      || !slots.every((slot) => slot === null || typeof slot === 'string'))) {
+      return { status: 'invalid' };
+    }
+
+    const supabase = await createServerSupabase();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { status: 'expired' };
+
+    const { error } = await createAdminClient().rpc('set_badge_slots', { p_player_id: user.id, p_slots: slots });
+    if (error) {
+      if (REFUSALS.has(error.message)) return { status: 'invalid' };
+      return fail(error.message);
+    }
+    return { status: 'saved' };
+  } catch (cause) {
+    return fail(cause instanceof Error ? cause.message : String(cause));
+  }
+}

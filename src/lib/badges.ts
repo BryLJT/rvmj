@@ -33,3 +33,22 @@ export async function readDisplayedBadges(playerIds: string[]): Promise<Map<stri
     return new Map();
   }
 }
+
+/**
+ * What Settings needs to draw "Your badges". `saved` is null while the player is on automatic.
+ * `displayed` is always five entries, by slot: null is an empty slot (or a saved badge no longer
+ * earned). Lives here, not in actions/badges.ts, because a 'use server' file may export only
+ * async functions.
+ */
+export type MyBadges = {
+  status: 'ok';
+  earned: ShownBadge[];
+  legendaryCatalogue: { key: string; handName: string }[];
+  saved: (string | null)[] | null;
+  displayed: (ShownBadge | null)[];
+  progress: { gamesPlayed: number; bestTotal: number };
+};
+
+export type MyBadgesResult = MyBadges | { status: 'expired' | 'failed' };
+
+export type SaveBadgeSlotsResult = { status: 'saved' | 'expired' | 'invalid' | 'failed' };

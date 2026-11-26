@@ -6,6 +6,8 @@ import { AppFrame, PageHeader, StatusMessage } from '../../components/ui';
 import { RenameForm } from './RenameForm';
 import { GameHistory } from './GameHistory';
 import { getGameHistory } from '../../lib/actions/history';
+import { getMyBadges } from '../../lib/actions/badges';
+import { BadgeSlots } from './BadgeSlots';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +31,7 @@ export default async function AccountPage() {
   if (error) console.error('[account]', error.message);
 
   const house = findHouse(data?.house);
+  const badges = data ? await getMyBadges() : null;
 
   return (
     <AppFrame>
@@ -44,6 +47,12 @@ export default async function AccountPage() {
             <dd className="mt-1 font-bold">{house ? house.name : NO_HOUSE_LABEL}</dd>
           </dl>
           <RenameForm current={data.display_name} />
+          {badges?.status === 'ok' ? (
+            <BadgeSlots key={user.id} name={data.display_name} house={house} initial={badges} />
+          ) : (
+            // Badges are extra; their failure must not read as the account failing.
+            <StatusMessage tone="error" className="mt-8">Couldn’t load your badges just now. Refresh to try again.</StatusMessage>
+          )}
         </>
       )}
       <GameHistory key={user.id} viewerId={user.id} initial={await getGameHistory()} />

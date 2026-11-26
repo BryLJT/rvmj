@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => ({
   createServerSupabase: vi.fn(),
   createAdminClient: vi.fn(),
   redirect: vi.fn(),
+  getMyBadges: vi.fn(),
 }));
 vi.mock('../../src/lib/supabase/server', () => ({ createServerSupabase: mocks.createServerSupabase }));
 vi.mock('../../src/lib/supabase/admin', () => ({ createAdminClient: mocks.createAdminClient }));
 vi.mock('../../src/lib/actions/account', () => ({ renameMe: vi.fn() }));
+vi.mock('../../src/lib/actions/badges', () => ({ getMyBadges: mocks.getMyBadges, saveBadgeSlots: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, useRouter: () => ({ refresh: vi.fn() }) }));
 
 import AccountPage from '../../src/app/account/page';
@@ -34,6 +36,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.redirect.mockImplementation(() => { throw new Error('NEXT_REDIRECT'); });
   mocks.createAdminClient.mockReturnValue(profile({ display_name: 'Bryan Lim', house: 'orcaella' }));
+  mocks.getMyBadges.mockResolvedValue({
+    status: 'ok', earned: [], legendaryCatalogue: [], saved: null,
+    displayed: [null, null, null, null, null], progress: { gamesPlayed: 0, bestTotal: 0 },
+  });
 });
 
 describe('/account access', () => {
@@ -78,5 +84,30 @@ describe('/account access', () => {
     const html = renderToStaticMarkup(await AccountPage());
     expect(html).toContain('Orcaella');
     expect(html).not.toContain('Choose your house');
+  });
+
+  it('shows Your badges after the name, before the game history', async () => {
+    signedInAs({ id: USER });
+    const html = renderToStaticMarkup(await AccountPage());
+    const badges = html.indexOf('Your badges');
+    expect(badges).toBeGreaterThan(html.indexOf('Display name'));
+    expect(badges).toBeLessThan(html.indexOf('Game history'));
+  });
+
+  // Badges are extra: their failure is said plainly and the rest of the account still renders.
+  it('says the badges could not be loaded and keeps the rest of the page', async () => {
+    signedInAs({ id: USER });
+    mocks.getMyBadges.mockResolvedValue({ status: 'failed' });
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('Couldn’t load your badges');
+    expect(html).not.toContain('Your badges');
+    expect(html).toContain('Bryan Lim');
+  });
+
+  it('reads no badges when the account itself could not be read', async () => {
+    signedInAs({ id: USER });
+    mocks.createAdminClient.mockReturnValue(profile(null, { message: 'boom' }));
+    await AccountPage();
+    expect(mocks.getMyBadges).not.toHaveBeenCalled();
   });
 });
