@@ -52,3 +52,8 @@ export type MyBadges = {
 export type MyBadgesResult = MyBadges | { status: 'expired' | 'failed' };
 
 export type SaveBadgeSlotsResult = { status: 'saved' | 'expired' | 'invalid' | 'failed' };
+
+/** This match's new badges by player id, for the result screen. Players with none are absent. */
+export type MatchBadgesResult =
+  | { status: 'ok'; byPlayer: Record<string, ShownBadge[]> }
+  | { status: 'expired' | 'failed' };

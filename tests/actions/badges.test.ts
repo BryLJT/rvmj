@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../src/lib/supabase/server', () => ({ createServerSupabase: mocks.createServerSupabase }));
 vi.mock('../../src/lib/supabase/admin', () => ({ createAdminClient: mocks.createAdminClient }));
 
-import { getMyBadges, saveBadgeSlots } from '../../src/lib/actions/badges';
+import { getMatchBadges, getMyBadges, saveBadgeSlots } from '../../src/lib/actions/badges';
 
 const USER = '33333333-3333-3333-3333-333333333333';
 const WONDERS = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -207,5 +207,56 @@ describe('getMyBadges', () => {
   it.each(['player_badge_slots', 'notable_hands'])('fails when the %s read fails', async (table) => {
     admin({ tables: { [table]: { data: null, error: { message: 'boom' } } } });
     expect(await getMyBadges()).toEqual({ status: 'failed' });
+  });
+});
+
+describe('getMatchBadges', () => {
+  const GAME = '44444444-4444-4444-4444-444444444444';
+  const OTHER = '55555555-5555-5555-5555-555555555555';
+
+  it('groups the match badges by player, each in catalogue order', async () => {
+    const client = admin({
+      rpc: {
+        match_badges: {
+          data: [
+            { player_id: USER, badge_key: 'winnings_1000', hand_name: null },
+            { player_id: OTHER, badge_key: `legendary_${WONDERS}`, hand_name: 'Thirteen Wonders' },
+            { player_id: USER, badge_key: 'games_100', hand_name: null },
+          ],
+          error: null,
+        },
+      },
+    });
+    expect(await getMatchBadges(GAME)).toEqual({
+      status: 'ok',
+      byPlayer: {
+        [USER]: [{ key: 'games_100', handName: null }, { key: 'winnings_1000', handName: null }],
+        [OTHER]: [{ key: `legendary_${WONDERS}`, handName: 'Thirteen Wonders' }],
+      },
+    });
+    expect(client.rpc).toHaveBeenCalledWith('match_badges', { p_game_id: GAME });
+  });
+
+  it('answers an empty map when nobody earned anything', async () => {
+    admin({ rpc: { match_badges: { data: [], error: null } } });
+    expect(await getMatchBadges(GAME)).toEqual({ status: 'ok', byPlayer: {} });
+  });
+
+  it('reports an expired session without touching the database', async () => {
+    signedInAs(null);
+    const client = admin();
+    expect(await getMatchBadges(GAME)).toEqual({ status: 'expired' });
+    expect(client.rpc).not.toHaveBeenCalled();
+  });
+
+  it('reports a database error as a failure', async () => {
+    admin({ rpc: { match_badges: { data: null, error: { message: 'boom' } } } });
+    expect(await getMatchBadges(GAME)).toEqual({ status: 'failed' });
+    expect(console.error).toHaveBeenCalledWith('[badges]', 'boom');
+  });
+
+  it('reports a thrown error as a failure', async () => {
+    mocks.createAdminClient.mockImplementation(() => { throw new Error('no env'); });
+    expect(await getMatchBadges(GAME)).toEqual({ status: 'failed' });
   });
 });

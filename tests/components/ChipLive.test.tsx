@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act, fireEvent, within } from '@testing-library/react';
 import { ChipLive } from '../../src/app/game/[id]/ChipLive';
 import { logNotable, signNotablePhotos } from '../../src/lib/actions/game';
+import { getMatchBadges } from '../../src/lib/actions/badges';
 import { PER_PLAYER } from '../../src/lib/chips';
 
 /**
@@ -104,6 +105,10 @@ vi.mock('../../src/lib/supabase/client', () => {
     }),
   };
 });
+// match_badges is service-role only, so ChipLive asks the server action. Default: nobody earned anything.
+vi.mock('../../src/lib/actions/badges', () => ({
+  getMatchBadges: vi.fn(async () => ({ status: 'ok', byPlayer: {} })),
+}));
 // The router object must be STABLE across renders, as Next's real one is: ChipLive's
 // subscription effect lists `router` in its deps, so a fresh object per render would tear the
 // channel down and re-subscribe forever.
@@ -454,7 +459,9 @@ describe('ChipLive approved active and locked states', () => {
     db.gamePlayers = SETTLED;
     render(view('ended'));
     expect(await screen.findByText('Game locked')).toBeDefined();
-    expect(screen.getByText(/leaderboard has been updated/)).toBeDefined();
+    expect(screen.getByText('The leaderboard has been updated.')).toBeDefined();
+    // untrue since 0007: the counter ends the match, not a four-way confirmation
+    expect(screen.queryByText(/All four players confirmed/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Reopen game' })).toBeDefined();
     expect(screen.getByText('+120')).toBeDefined();
   });
@@ -850,5 +857,191 @@ describe('ChipLive notable-hand photos', () => {
     } finally {
       process.off('unhandledRejection', record);
     }
+  });
+});
+
+describe('ChipLive new badges on the result screen (spec 5.3)', () => {
+  const WONDERS = 'legendary_aaaaaaaa-0000-0000-0000-000000000001';
+  const EARNED = {
+    p1: [{ key: 'games_100', handName: null }, { key: WONDERS, handName: 'Thirteen Wonders' }],
+    p2: [{ key: 'winnings_1000', handName: null }, { key: 'games_50', handName: null }],
+  };
+  const earned = (byPlayer: Record<string, { key: string; handName: string | null }[]>) =>
+    vi.mocked(getMatchBadges).mockResolvedValue({ status: 'ok', byPlayer });
+
+  const scoreList = () => screen.getAllByRole('list')[0];
+  const scoreRow = (playerName: string) => within(scoreList()).getByText(playerName).closest('li')!;
+  const card = () => screen.getByRole('region', { name: 'New badges at this table' });
+
+  /** Start live, then watch the match end while this phone is open. */
+  const seeItEnd = async () => {
+    render(view('active'));
+    await flush();
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    await serverUpdate();
+    await waitFor(() => expect(screen.getByText('+120')).toBeDefined());
+  };
+
+  beforeEach(() => {
+    vi.mocked(getMatchBadges).mockResolvedValue({ status: 'ok', byPlayer: {} });
+  });
+
+  it('reads the badges of this match once the result is settled', async () => {
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    render(view('ended'));
+    await waitFor(() => expect(getMatchBadges).toHaveBeenCalledWith('g1'));
+  });
+
+  it('does not read badges for a game still in play', async () => {
+    render(view('active'));
+    await flush();
+    expect(getMatchBadges).not.toHaveBeenCalled();
+  });
+
+  it('shows each player\'s new badges small beside their name in the score list', async () => {
+    earned(EARNED);
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    render(view('ended'));
+
+    await waitFor(() => expect(within(scoreRow('Ah Seng')).getByRole('img', { name: '100 games' })).toBeDefined());
+    const ahSeng = within(scoreRow('Ah Seng')).getAllByRole('img');
+    expect(ahSeng.map((img) => img.getAttribute('aria-label'))).toEqual(['100 games', 'Thirteen Wonders']);
+    expect(ahSeng.every((img) => img.style.width === '32px')).toBe(true);
+    expect(within(scoreRow('Bryan (you)')).getAllByRole('img').map((img) => img.getAttribute('aria-label')))
+      .toEqual(['Reached +1,000', '50 games']);
+    expect(within(scoreRow('Ah Beng')).queryAllByRole('img')).toHaveLength(0);
+    // the score is still there beside them
+    expect(within(scoreRow('Ah Seng')).getByText('+120')).toBeDefined();
+  });
+
+  it('groups this match\'s badges by player in a card below the score list', async () => {
+    earned(EARNED);
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    render(view('ended'));
+
+    const region = await screen.findByRole('region', { name: 'New badges at this table' });
+    expect(scoreList().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(region).getByText('4 earned')).toBeDefined();
+
+    const groups = within(region).getAllByRole('listitem').filter((item) => item.dataset.player);
+    expect(groups.map((group) => group.dataset.player)).toEqual(['Ah Seng', 'Bryan']);
+    const [seng, bryan] = groups;
+    expect(within(seng).getByText('Ah Seng')).toBeDefined();
+    expect(within(seng).getAllByRole('img').map((img) => img.style.width)).toEqual(['64px', '64px']);
+    // each badge carries its name underneath, in words
+    expect(within(seng).getByText('100 games')).toBeDefined();
+    expect(within(seng).getByText('Thirteen Wonders')).toBeDefined();
+    expect(within(bryan).getByText('Reached +1,000')).toBeDefined();
+    expect(within(bryan).getByText('50 games')).toBeDefined();
+    // a revisit never replays the announcement
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  /**
+   * Nobody earning anything, and the badge read failing, must both leave the result screen
+   * byte-for-byte as it was before badges existed.
+   */
+  it.each([
+    ['nobody earned anything', () => earned({})],
+    ['the badge read fails', () => vi.mocked(getMatchBadges).mockResolvedValue({ status: 'failed' })],
+    ['the session expired', () => vi.mocked(getMatchBadges).mockResolvedValue({ status: 'expired' })],
+    ['the badge call throws', () => vi.mocked(getMatchBadges).mockRejectedValue(new Error('offline'))],
+  ])('renders the result screen exactly as before when %s', async (_case, arrange) => {
+    // the screen with no badges call answered at all
+    vi.mocked(getMatchBadges).mockImplementation(() => new Promise(() => {}));
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    const before = render(view('ended'));
+    await waitFor(() => expect(screen.getByText('The leaderboard has been updated.')).toBeDefined());
+    const baseline = before.container.innerHTML;
+    cleanup();
+
+    arrange();
+    const after = render(view('ended'));
+    await waitFor(() => expect(getMatchBadges).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByText('The leaderboard has been updated.')).toBeDefined());
+    await flush();
+    expect(after.container.innerHTML).toBe(baseline);
+    expect(screen.queryByText('New badges at this table')).toBeNull();
+    expect(screen.queryAllByRole('img').filter((img) => img.classList.contains('badge-sprite'))).toHaveLength(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('announces my new badges one at a time when this phone saw the match end', async () => {
+    earned(EARNED);
+    await seeItEnd();
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('New badge · 1 of 2')).toBeDefined();
+    expect(within(dialog).getByRole('heading', { name: 'Reached +1,000' })).toBeDefined();
+    expect(within(dialog).getByRole('img', { name: 'Reached +1,000' }).style.width).toBe('128px');
+    expect(within(dialog).getByRole('link', { name: 'Choose where it shows' }).getAttribute('href')).toBe('/account');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next badge' }));
+    expect(within(dialog).getByText('New badge · 2 of 2')).toBeDefined();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nice' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card()).toBeDefined();
+  });
+
+  it('does not announce again on a later read once dismissed', async () => {
+    earned(EARNED);
+    await seeItEnd();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Next badge' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nice' }));
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await flush();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card()).toBeDefined();
+  });
+
+  it('never announces on a phone that opened an already-ended match', async () => {
+    earned(EARNED);
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    render(view('ended'));
+    expect(await screen.findByRole('region', { name: 'New badges at this table' })).toBeDefined();
+    await serverUpdate();
+    await flush();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends a player who earned nothing straight to the result screen', async () => {
+    earned({ p1: EARNED.p1 });
+    await seeItEnd();
+    expect(await screen.findByRole('region', { name: 'New badges at this table' })).toBeDefined();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('takes the card and the small badges down when the match is reopened', async () => {
+    earned(EARNED);
+    db.game = { ...ENDED };
+    db.gamePlayers = SETTLED;
+    render(view('ended'));
+    expect(await screen.findByRole('region', { name: 'New badges at this table' })).toBeDefined();
+
+    db.game = { ...ACTIVE };
+    db.gamePlayers = REOPENED;
+    await serverUpdate();
+
+    expect(screen.queryByText('New badges at this table')).toBeNull();
+    expect(screen.queryAllByRole('img').filter((img) => img.classList.contains('badge-sprite'))).toHaveLength(0);
+  });
+
+  it('drops an unanswered pop-up when the match is reopened under it', async () => {
+    earned(EARNED);
+    await seeItEnd();
+    expect(await screen.findByRole('dialog')).toBeDefined();
+
+    db.game = { ...ACTIVE };
+    db.gamePlayers = REOPENED;
+    await serverUpdate();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

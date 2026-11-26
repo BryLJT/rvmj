@@ -39,6 +39,23 @@ describe('Refined Tile Club primitives', () => {
     expect(screen.getByText('+120')).toBeDefined();
   });
 
+  it('draws a row without extras exactly as before', () => {
+    const { container } = render(<PlayerRow seat="E" name="Bryan" isMe trailing={<span>+120</span>} />);
+    expect(container.innerHTML).toBe(
+      '<li class="flex min-h-16 items-center gap-3 border-b border-divider py-2 last:border-b-0">'
+      + '<span class="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border-2 border-ink bg-cobalt-soft text-sm font-extrabold" aria-label="East">E</span>'
+      + '<div class="min-w-0 flex-1"><p class="truncate font-bold text-ink">Bryan (you)</p><p class="text-xs text-muted">East</p></div>'
+      + '<div class="shrink-0"><span>+120</span></div></li>',
+    );
+  });
+
+  it('puts an extra beside the name, on the name line', () => {
+    render(<PlayerRow seat="E" name="Bryan" nameExtra={<span>badges</span>} />);
+    const nameLine = screen.getByText('Bryan').parentElement!.parentElement!;
+    expect(nameLine.contains(screen.getByText('badges'))).toBe(true);
+    expect(nameLine.contains(screen.getByText('East'))).toBe(false);
+  });
+
   it('uses alert semantics only for failures', () => {
     const { rerender } = render(<StatusMessage tone="warning">Recount the $10 chips.</StatusMessage>);
     expect(screen.getByRole('status')).toBeDefined();

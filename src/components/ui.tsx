@@ -65,13 +65,17 @@ export function SeatBadge({ seat }: { seat: Seat }) {
   return <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border-2 border-ink bg-cobalt-soft text-sm font-extrabold" aria-label={seats[seat]}>{seat}</span>;
 }
 
-export function PlayerRow({ seat, name, isMe = false, trailing, muted = false }: {
+export function PlayerRow({ seat, name, isMe = false, trailing, nameExtra, muted = false }: {
   seat: Seat; name: string; isMe?: boolean; trailing?: ReactNode; muted?: boolean;
+  /** Drawn on the name line, after the name (the match result's new badges). */
+  nameExtra?: ReactNode;
 }) {
+  const nameText = <p className={`truncate font-bold ${muted ? 'text-muted' : 'text-ink'}`}>{name}{isMe ? ' (you)' : ''}</p>;
   return (
     <li className="flex min-h-16 items-center gap-3 border-b border-divider py-2 last:border-b-0">
       <SeatBadge seat={seat} />
-      <div className="min-w-0 flex-1"><p className={`truncate font-bold ${muted ? 'text-muted' : 'text-ink'}`}>{name}{isMe ? ' (you)' : ''}</p><p className="text-xs text-muted">{seats[seat]}</p></div>
+      {/* Without an extra the name line is exactly the plain paragraph it always was. */}
+      <div className="min-w-0 flex-1">{nameExtra ? <div className="flex min-w-0 items-center gap-2"><div className="min-w-0">{nameText}</div><div className="flex shrink-0 items-center gap-1">{nameExtra}</div></div> : nameText}<p className="text-xs text-muted">{seats[seat]}</p></div>
       {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </li>
   );

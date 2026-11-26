@@ -12,6 +12,12 @@ import { ReopenGameControl } from './ReopenGameControl';
 import { isGameVariant, type GameVariant } from '../../../lib/game-variant';
 import { ChipEndFlow } from './ChipEndFlow';
 import { SavedGameLabel } from './SavedGameLabel';
+import { NewBadgesCard } from './NewBadgesCard';
+import { NewBadgePopup } from './NewBadgePopup';
+import { getMatchBadges } from '../../../lib/actions/badges';
+import type { ShownBadge } from '../../../lib/badges';
+import { BadgeSprite } from '../../../components/BadgeSprite';
+import { badgeLabel } from '../../../lib/badge-art';
 
 type P = { playerId: string; seat: Seat; name: string };
 type NH = {
@@ -80,6 +86,16 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
   // Closing the logger on EVERY pending reload discards a half-filled hand whenever anyone else
   // touches the table. It should close on the transition into pending, not while pending.
   const wasPendingRef = useRef(false);
+  // The badges earned in THIS match, by player id. Set and cleared with `finals`, for the same
+  // reason: they describe a settled result, and a reopen takes that result away.
+  const [matchBadges, setMatchBadges] = useState<Record<string, ShownBadge[]> | null>(null);
+  // My new badges, while the pop-up announcing them is open.
+  const [announcing, setAnnouncing] = useState<ShownBadge[] | null>(null);
+  // The pop-up is only for a phone that WATCHED the match end: a read saw 'active', a later read
+  // saw 'ended'. Opening an old match reads 'ended' first and never announces. `announceRef`
+  // stays armed until a badge read succeeds, so one failed read does not lose the moment.
+  const lastReadStatusRef = useRef<'active' | 'ended' | null>(null);
+  const announceRef = useRef(false);
   const supabase = createClient();
 
   // Mount, (re)SUBSCRIBE, realtime and foreground can all have a read in flight at once. Without
@@ -123,6 +139,10 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
       return;
     }
 
+    if (lastReadStatusRef.current === 'active' && g.status === 'ended') announceRef.current = true;
+    if (g.status === 'active') { announceRef.current = false; setAnnouncing(null); }
+    lastReadStatusRef.current = g.status;
+
     setClaims(claimRows);
     setFreshStatus(g.status);
     // An unrecognised value shows no label rather than a wrong one. The result is still correct
@@ -149,9 +169,20 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
       const byId = new Map((gps ?? []).map((r) => [r.player_id as string, r.final_total as number | null]));
       const settled = !error && gps !== null
         && seatKey.split(',').every((id) => byId.get(id) !== undefined && byId.get(id) !== null);
-      if (!settled) { setFinals(null); failSync(); return; }
+      if (!settled) { setFinals(null); setMatchBadges(null); failSync(); return; }
       setFinals(Object.fromEntries(seatKey.split(',').map((id) => [id, Number(byId.get(id))])));
-    } else setFinals(null);
+      // Deliberately NOT awaited, and never a sync failure: like the photos below, badges decorate
+      // the result and must never hold it up. A failed or thrown read just shows no badges.
+      void getMatchBadges(gameId).then((result) => {
+        if (!current() || result.status !== 'ok') return;
+        setMatchBadges(result.byPlayer);
+        if (announceRef.current) {
+          announceRef.current = false;
+          const mine = result.byPlayer[me];
+          if (mine?.length) setAnnouncing(mine);
+        }
+      }).catch(() => {});
+    } else { setFinals(null); setMatchBadges(null); }
 
     // A successful HTTP read makes the displayed data fresh, but it does not restore the live
     // channel. Only a new SUBSCRIBED may reopen actions after a Realtime lifecycle failure.
@@ -159,7 +190,7 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
     setSyncError(undefined);
     syncBlockedRef.current = false;
     setSyncState('ready');
-  }, [gameId, seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gameId, seatKey, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // initial fetch on mount; the subscription below keeps it fresh thereafter
@@ -263,9 +294,17 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
             name={p.name}
             isMe={p.playerId === me}
             trailing={showFinals ? <FinalScore value={finals[p.playerId] ?? 0} /> : undefined}
+            nameExtra={showFinals && matchBadges?.[p.playerId]?.length
+              ? matchBadges[p.playerId].map((badge) => (
+                <BadgeSprite key={badge.key} badgeKey={badge.key} handName={badge.handName} size={32}
+                  label={badgeLabel(badge.key, badge.handName)} />
+              ))
+              : undefined}
           />
         ))}
       </ul>
+
+      {showFinals && matchBadges ? <NewBadgesCard players={players} byPlayer={matchBadges} /> : null}
 
       {syncState === 'checking' && (
         <StatusMessage tone="info" className="mt-5">Checking the latest table state…</StatusMessage>
@@ -299,7 +338,7 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
           {/* Only claim the board moved when this phone has actually READ the settled result. */}
           {showFinals && (
             <StatusMessage tone="success" title="Game locked">
-              All four players confirmed. The leaderboard has been updated.
+              The leaderboard has been updated.
             </StatusMessage>
           )}
           <ReopenGameControl gameId={gameId} disabled={!ready} onReopened={() => router.refresh()} />
@@ -323,6 +362,7 @@ export function ChipLive({ gameId, status, players, me, notableHands }: {
           syncBlocked={!ready} isSyncBlocked={() => syncBlockedRef.current} syncError={syncError}
           onClose={() => setLoggerOpen(false)} />
       )}
+      {showFinals && announcing ? <NewBadgePopup badges={announcing} onClose={() => setAnnouncing(null)} /> : null}
       {endOpen && !ended && (
         <ChipEndFlow gameId={gameId} players={players} me={me} onClose={() => setEndOpen(false)} />
       )}

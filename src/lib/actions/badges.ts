@@ -3,7 +3,7 @@ import { createServerSupabase } from '../supabase/server';
 import { createAdminClient } from '../supabase/admin';
 import { LADDER_ART } from '../badge-art';
 // A 'use server' file may export nothing but async functions, so the result types live in ../badges.
-import type { MyBadgesResult, SaveBadgeSlotsResult, ShownBadge } from '../badges';
+import type { MatchBadgesResult, MyBadgesResult, SaveBadgeSlotsResult, ShownBadge } from '../badges';
 
 const SLOT_COUNT = 5;
 
@@ -107,6 +107,34 @@ export async function saveBadgeSlots(slots: (string | null)[] | null): Promise<S
       return fail(error.message);
     }
     return { status: 'saved' };
+  } catch (cause) {
+    return fail(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
+/**
+ * The badges each player EARNED in this match, for the result screen every phone at the table
+ * shows. Players who earned nothing are absent. match_badges answers nothing for a game that is
+ * not an ended Regular match, so this never announces a badge for a live or fei game.
+ */
+export async function getMatchBadges(gameId: string): Promise<MatchBadgesResult> {
+  try {
+    const supabase = await createServerSupabase();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { status: 'expired' };
+
+    const { data, error } = await createAdminClient().rpc('match_badges', { p_game_id: gameId });
+    if (error) return fail(error.message);
+
+    const byPlayer: Record<string, ShownBadge[]> = {};
+    for (const row of (data ?? []) as Record<string, unknown>[]) {
+      if (typeof row.player_id !== 'string' || typeof row.badge_key !== 'string') continue;
+      (byPlayer[row.player_id] ??= []).push({
+        key: row.badge_key, handName: typeof row.hand_name === 'string' ? row.hand_name : null,
+      });
+    }
+    for (const badges of Object.values(byPlayer)) badges.sort(catalogueOrder);
+    return { status: 'ok', byPlayer };
   } catch (cause) {
     return fail(cause instanceof Error ? cause.message : String(cause));
   }
