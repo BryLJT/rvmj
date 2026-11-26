@@ -217,7 +217,22 @@ export default async function Home({ searchParams }:
       return { house: null, known: false };
     }
   });
-  const [user, myHouse, { data: fetchedRows, error }] = await Promise.all([userPromise, housePromise, rowsPromise]);
+  // Spec 5.1: the players on this sheet show their chosen badges, read in ONE call as soon as the
+  // rows are known, alongside the sign-in and house reads rather than after them. Only the two
+  // Regular player boards carry them: Notable wins lists wins, not players, and 8 Fei has no
+  // badges. A player's badges are their own, so the house, year and sheet only decide WHICH
+  // players are asked about. A failed read yields rows without badges.
+  //
+  // The rows query is wrapped ONCE: a Postgrest builder runs its request again on every `.then`,
+  // so the badge read and the Promise.all below must share this one execution.
+  const rowsResult = Promise.resolve(rowsPromise);
+  const badgesPromise = rowsResult.then(({ data, error: rowsError }) =>
+    variant === DEFAULT_VARIANT && (board === 'lifetime' || board === 'form') && !rowsError
+      // Only the rows that will be shown: the extra lookahead row is never rendered.
+      ? readDisplayedBadges(((data ?? []) as Record<string, unknown>[]).slice(0, PAGE_SIZE).map((r) => String(r.id)))
+      : new Map<string, ShownBadge[]>());
+  const [user, myHouse, { data: fetchedRows, error }, badgesByPlayer] =
+    await Promise.all([userPromise, housePromise, rowsResult, badgesPromise]);
   // The extra row is dropped here, before anything can render it: shown on this sheet it would
   // appear a second time as the first row of the next one.
   const hasNextPage = (fetchedRows ?? []).length > PAGE_SIZE;
@@ -227,14 +242,6 @@ export default async function Home({ searchParams }:
   // the "permission denied for table <t>" that a 0002 security_invoker regression produces is
   // indistinguishable from a network blip in the function logs.
   if (error) console.error('[boards]', board, error.message);
-
-  // Spec 5.1: the players on this sheet show their chosen badges, read in ONE call once the rows
-  // are known. Only the two Regular player boards carry them: Notable wins lists wins, not
-  // players, and 8 Fei has no badges. A player's badges are their own, so the house, year and
-  // sheet only decide WHICH players are asked about. A failed read yields rows without badges.
-  const badgesByPlayer = variant === DEFAULT_VARIANT && (board === 'lifetime' || board === 'form') && !error
-    ? await readDisplayedBadges(rows.map((r) => String(r.id)))
-    : new Map<string, ShownBadge[]>();
 
   // Each notable win carries its labels as one JSON value, read here before anything renders. A
   // row whose labels cannot be read is a broken board, never a win with fewer labels than it

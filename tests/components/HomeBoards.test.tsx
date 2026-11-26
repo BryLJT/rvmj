@@ -45,6 +45,9 @@ const db = vi.hoisted(() => ({
   badgeCalls: [] as Record<string, unknown>[],
   badgeResult: { data: [] as Record<string, unknown>[] | null, error: null as { message: string } | null },
   badgeRejects: false,
+  // How many times a board function's request actually ran. A Postgrest builder runs again on
+  // every `.then`, so a page that awaited the same builder twice would read the board twice.
+  rpcExecutions: [] as string[],
 }));
 
 vi.mock('../../src/lib/actions/house', () => ({ chooseHouse: vi.fn() }));
@@ -84,8 +87,10 @@ vi.mock('../../src/lib/supabase/admin', () => ({
           return builder;
         },
         range: (from: number, to: number) => { call.from = from; call.to = to; return builder; },
-        then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
-          Promise.resolve(db.rpcResult).then(res, rej),
+        then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => {
+          db.rpcExecutions.push(name);
+          return Promise.resolve(db.rpcResult).then(res, rej);
+        },
       };
       return builder;
     },
@@ -231,6 +236,7 @@ beforeEach(() => {
   db.badgeCalls = [];
   db.badgeResult = { data: [], error: null };
   db.badgeRejects = false;
+  db.rpcExecutions = [];
 });
 
 /**
@@ -1547,6 +1553,23 @@ describe('badges on the board', () => {
 
     expect(db.badgeCalls).toEqual([{ p_player_ids: ['p1', 'p2'] }]);
     expect(badgesOf('Player 2')).toEqual(['Reached +500', 'Thirteen Wonders']);
+  });
+
+  it('runs the board query once and the badge read once, though both wait on the rows', async () => {
+    db.rpcResult = { data: [
+      { id: 'p1', display_name: 'Player 1', avg_points: 4, games_counted: 3, house: null, overall_rank: 1 },
+    ], error: null };
+    await renderHome('form', 'all');
+    expect(db.rpcExecutions).toEqual(['points_per_game_board']);
+    expect(db.badgeCalls).toHaveLength(1);
+
+    cleanup();
+    db.badgeCalls = [];
+    db.queries = [];
+    db.result = { data: players(2), error: null };
+    await renderHome('lifetime', 'all');
+    expect(db.queries.filter((q) => q.table === 'total_score_board')).toHaveLength(1);
+    expect(db.badgeCalls).toHaveLength(1);
   });
 
   it('reads only the rows on the sheet, never the extra row that says a next sheet exists', async () => {

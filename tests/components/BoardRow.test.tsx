@@ -147,8 +147,15 @@ describe('leaderboard row', () => {
   });
 
   it('never shows more than five badges', () => {
-    row({ badges: Array.from({ length: 6 }, () => ({ key: 'games_50', handName: null })) });
+    row({ badges: ['games_50', 'games_100', 'games_150', 'games_200', 'winnings_500', 'winnings_1000']
+      .map((key) => ({ key, handName: null })) });
     expect(within(screen.getByRole('list', { name: 'Badges' })).getAllByRole('img')).toHaveLength(5);
+  });
+
+  /** Five badges beside a wide score chip at 390 px must wrap, not run under the chip. */
+  it('lets the badge line wrap', () => {
+    row({ badges: [{ key: 'games_50', handName: null }] });
+    expect(screen.getByRole('list', { name: 'Badges' }).className).toMatch(/\bflex-wrap\b/);
   });
 
   it('renders a row with no badges exactly as before', () => {

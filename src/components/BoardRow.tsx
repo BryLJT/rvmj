@@ -58,9 +58,9 @@ export function BoardRow({ rank, overallRank = null, name, context, score, score
         <p className={`truncate text-xs font-semibold ${house ? '' : 'text-muted'}`}>{house ? house.name : NO_HOUSE_LABEL}</p>
         <p className={`truncate text-xs ${house ? '' : 'text-muted'}`}>{context}</p>
         {shownBadges.length > 0 ? (
-          <ul aria-label="Badges" className="mt-1 flex gap-1">
-            {shownBadges.map((badge, i) => (
-              <li key={i}>
+          <ul aria-label="Badges" className="mt-1 flex flex-wrap gap-1">
+            {shownBadges.map((badge) => (
+              <li key={badge.key}>
                 <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={32} label={badgeLabel(badge.key, badge.handName)} />
               </li>
             ))}
