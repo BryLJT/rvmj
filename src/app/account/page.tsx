@@ -31,7 +31,8 @@ export default async function AccountPage() {
   if (error) console.error('[account]', error.message);
 
   const house = findHouse(data?.house);
-  const badges = data ? await getMyBadges() : null;
+  // Independent reads: the badges and the history go out together, not one after the other.
+  const [badges, history] = await Promise.all([data ? getMyBadges() : null, getGameHistory()]);
 
   return (
     <AppFrame>
@@ -55,7 +56,7 @@ export default async function AccountPage() {
           )}
         </>
       )}
-      <GameHistory key={user.id} viewerId={user.id} initial={await getGameHistory()} />
+      <GameHistory key={user.id} viewerId={user.id} initial={history} />
     </AppFrame>
   );
 }

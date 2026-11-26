@@ -45,3 +45,15 @@ describe('badge art catalogue (spec 7.1)', () => {
     expect(badgeArt('nonsense')).toEqual(GENERIC_LEGENDARY);
   });
 });
+
+/** The ladder steps 0022 earns (player_badges: games 50-200, winnings 500-2000). A drift on either side must fail here. */
+it('has art for exactly the ladder steps the database earns', () => {
+  expect(Object.keys(LADDER_ART)).toEqual([
+    'games_50', 'games_100', 'games_150', 'games_200',
+    'winnings_500', 'winnings_1000', 'winnings_1500', 'winnings_2000',
+  ]);
+  const sql = readFileSync(path.join(process.cwd(), 'supabase/migrations/0022_achievement_badges.sql'), 'utf8');
+  expect(sql).toContain('(values (50), (100), (150), (200))');
+  expect(sql).toContain('(values (500), (1000), (1500), (2000))');
+});
+

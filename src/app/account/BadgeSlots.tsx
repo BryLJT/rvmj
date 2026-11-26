@@ -47,6 +47,7 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
   const [pick, setPick] = useState<Pick>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string>();
   const { earned, legendaryCatalogue, progress } = initial;
 
   const byKey = new Map(earned.map((badge) => [badge.key, badge]));
@@ -61,6 +62,7 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
     const before = view;
     setPick(null);
     setError(undefined);
+    setNotice(undefined);
     setBusy(true);
     if (next) setView({ saved: next, displayed: next.map((key) => (key ? byKey.get(key) ?? null : null)) });
     let outcome: SaveBadgeSlotsResult['status'];
@@ -73,8 +75,11 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
       const fresh = await getMyBadges().catch(() => null);
       if (fresh?.status === 'ok') setView({ saved: fresh.saved, displayed: fresh.displayed });
       // Back on automatic but the re-read failed: only the database knows the automatic five, so
-      // the row keeps what it showed until the page is next loaded.
-      else if (!next) setView({ saved: null, displayed: before.displayed });
+      // show none rather than the old order under an "Automatic" label, and say how to see them.
+      else if (!next) {
+        setView({ saved: null, displayed: before.displayed.map(() => null) });
+        setNotice('Saved. Refresh to see your automatic badges.');
+      }
     } else {
       setView(before);
       setError(ERRORS[outcome]);
@@ -87,6 +92,8 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
     const from = next.indexOf(key);
     if (from !== -1) next[from] = next[index];
     next[index] = key;
+    // Put back where it already is: nothing changed, so there is nothing to save.
+    if (next.every((slotKey, i) => slotKey === slots[i])) return setPick(null);
     void save(next);
   };
 
@@ -138,14 +145,14 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
         <h3 className="text-sm font-bold">Your 5 slots</h3>
         <span className="text-xs font-bold text-muted">{view.saved ? 'Your order' : 'Automatic'}</span>
       </div>
-      <ol className="mt-2 flex flex-wrap justify-between gap-0.5 sm:justify-start sm:gap-3">
+      <ol className="mt-2 flex flex-wrap justify-between sm:justify-start sm:gap-3">
         {view.displayed.map((badge, index) => {
           const selected = pick?.kind === 'slot' && pick.index === index;
           return (
             <li key={index}>
               <button type="button" disabled={busy || earned.length === 0} onClick={() => tapSlot(index)}
                 aria-pressed={selected} aria-label={`Slot ${index + 1}: ${badge ? label(badge) : 'empty'}`}
-                className={`flex size-[68px] items-center justify-center rounded-[10px] border-2 disabled:cursor-not-allowed ${selected ? 'border-cobalt ring-2 ring-cobalt' : badge ? 'border-ink' : 'border-dashed border-divider'} ${badge ? 'bg-surface' : ''} ${busy ? 'opacity-45' : ''}`}>
+                className={`flex size-[66px] items-center justify-center rounded-[10px] border disabled:cursor-not-allowed ${selected ? 'border-cobalt ring-2 ring-cobalt' : badge ? 'border-ink' : 'border-dashed border-divider'} ${badge ? 'bg-surface' : ''} ${busy ? 'opacity-45' : ''}`}>
                 {badge ? <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={64} label={label(badge)} /> : null}
               </button>
             </li>
@@ -159,6 +166,7 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
         {view.saved && !pick ? <Button variant="secondary" disabled={busy} onClick={() => void save(null)}>Go back to automatic</Button> : null}
       </div>
       <LiveRegion tone="error" message={error} />
+      <LiveRegion tone="info" message={notice} />
 
       {earned.length > 0 ? (
         <>

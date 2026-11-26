@@ -135,6 +135,32 @@ describe('BadgeSlots', () => {
     expect(screen.queryByRole('button', { name: 'Go back to automatic' })).toBeNull();
   });
 
+  /** 5 x 66 px = 330 px: one line inside the 335 px a 375 px phone leaves; still well over 44 px to tap. */
+  it('sizes the slots to fit five on one line at 375 px', () => {
+    show();
+    for (const n of [1, 2, 3, 4, 5]) expect(slot(n).className).toContain('size-[66px]');
+    expect(within(slot(1)).getByRole('img').style.width).toBe('64px');
+  });
+
+  it('after going back to automatic, a failed re-read says to refresh instead of showing the old row', async () => {
+    show(mine({ saved: ['games_50', null, null, null, null], displayed: [{ key: 'games_50', handName: null }, null, null, null, null] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go back to automatic' }));
+    await waitFor(() => expect(screen.getByText('Saved. Refresh to see your automatic badges.')).toBeDefined());
+    expect(screen.getByText('Automatic')).toBeDefined();
+    expect(screen.queryByRole('list', { name: 'Badges' })).toBeNull();
+  });
+
+  it('does not save when a badge is put back into the slot it already holds', () => {
+    show();
+    fireEvent.click(earnedBadge('100 games'));
+    fireEvent.click(slot(3));
+    fireEvent.click(slot(3));
+    fireEvent.click(earnedBadge('100 games'));
+    expect(mocks.saveBadgeSlots).not.toHaveBeenCalled();
+    expect(screen.getByText('Automatic')).toBeDefined();
+    expect(screen.queryByText(/Now tap/)).toBeNull();
+  });
+
   it('shows badges not earned yet, faded and not buttons, with progress', () => {
     show();
     const notYet = screen.getByRole('list', { name: 'Not earned yet' });
