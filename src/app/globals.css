@@ -44,6 +44,14 @@ body {
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
+/* Achievement badges (BadgeSprite): one shared loop for every strip; each badge sets the vars. */
+.badge-sprite {
+  animation: badge-run var(--badge-duration) steps(var(--badge-steps)) infinite;
+}
+@keyframes badge-run {
+  from { background-position-x: 0; }
+  to { background-position-x: var(--badge-shift); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -51,4 +59,6 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+  /* Badges hold still on frame 1. */
+  .badge-sprite { animation: none; }
 }
