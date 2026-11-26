@@ -80,20 +80,21 @@ language sql stable security definer set search_path = public as $$
     select * from player_badges(p_player_ids)
   ),
   candidates as (
-    select e.player_id, e.badge_key, e.hand_name, 1 as family
+    select e.player_id, e.badge_key, e.hand_name, 1 as family,
+           substr(e.badge_key, length('legendary_') + 1)::uuid as hand_id
     from earned e where e.badge_key like 'legendary\_%'
     union all
-    (select distinct on (e.player_id) e.player_id, e.badge_key, e.hand_name, 2
+    (select distinct on (e.player_id) e.player_id, e.badge_key, e.hand_name, 2, null::uuid
      from earned e where e.badge_key like 'winnings\_%'
      order by e.player_id, split_part(e.badge_key, '_', 2)::int desc)
     union all
-    (select distinct on (e.player_id) e.player_id, e.badge_key, e.hand_name, 3
+    (select distinct on (e.player_id) e.player_id, e.badge_key, e.hand_name, 3, null::uuid
      from earned e where e.badge_key like 'games\_%'
      order by e.player_id, split_part(e.badge_key, '_', 2)::int desc)
   ),
   automatic as (
     select c.player_id, c.badge_key, c.hand_name,
-           row_number() over (partition by c.player_id order by c.family, c.hand_name, c.badge_key)::int as slot
+           row_number() over (partition by c.player_id order by c.family, c.hand_name, c.hand_id)::int as slot
     from candidates c
     where not exists (select 1 from player_badge_slots s where s.player_id = c.player_id)
   )
@@ -141,7 +142,7 @@ declare
   v_slots text[] := array[]::text[];
   v_key text;
 begin
-  perform 1 from players where id = p_player_id for update;
+  perform 1 from players where id = p_player_id for no key update;
   if not found then raise exception 'no such player'; end if;
 
   if p_slots is null then

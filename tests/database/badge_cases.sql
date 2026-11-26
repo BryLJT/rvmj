@@ -213,6 +213,13 @@ select badge_test.assert_true(
 select set_badge_slots(badge_test.p(4), array['winnings_500', null, 'games_50', null, null]);
 select badge_test.assert_true(badge_test.shown(4) = array['1:winnings_500', '3:games_50'],
   'saved slots show in their positions and empty slots stay empty');
+select badge_test.assert_true(
+  (select array_agg(case b.player_id when badge_test.p(4) then 'D' else 'C' end || b.slot || ':' || b.badge_key
+                    order by b.player_id, b.slot)
+   from displayed_badges(array[badge_test.p(4), badge_test.p(3)]) b)
+    = array['C1:' || badge_test.legendary('All Green'), 'C2:' || badge_test.legendary('Nine Gates'),
+            'C3:winnings_1000', 'C4:games_50', 'D1:winnings_500', 'D3:games_50'],
+  'one call returns a saved arrangement and an automatic fill side by side');
 
 select badge_test.assert_true(
   badge_test.refusal($q$select set_badge_slots(badge_test.p(4), array['winnings_1000', null, null, null, null])$q$)
