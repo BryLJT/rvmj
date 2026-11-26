@@ -11,6 +11,7 @@ import { MadeByBanner } from '../components/MadeByBanner';
 import { SettingsLink } from '../components/SettingsLink';
 import { ActionLink, AppFrame, BrandMark, StatusMessage } from '../components/ui';
 import { academicYearOf, parseYearParam } from '../lib/academic-year';
+import { readDisplayedBadges, type ShownBadge } from '../lib/badges';
 import { DEFAULT_VARIANT, VARIANT_PARAM, normalizeVariant } from '../lib/game-variant';
 import { HOUSE_PARAM, NO_HOUSE_FILTER, findHouse, houseFilterLabel, normalizeHouseFilter, type HouseFilter } from '../lib/houses';
 import {
@@ -227,6 +228,14 @@ export default async function Home({ searchParams }:
   // indistinguishable from a network blip in the function logs.
   if (error) console.error('[boards]', board, error.message);
 
+  // Spec 5.1: the players on this sheet show their chosen badges, read in ONE call once the rows
+  // are known. Only the two Regular player boards carry them: Notable wins lists wins, not
+  // players, and 8 Fei has no badges. A player's badges are their own, so the house, year and
+  // sheet only decide WHICH players are asked about. A failed read yields rows without badges.
+  const badgesByPlayer = variant === DEFAULT_VARIANT && (board === 'lifetime' || board === 'form') && !error
+    ? await readDisplayedBadges(rows.map((r) => String(r.id)))
+    : new Map<string, ShownBadge[]>();
+
   // Each notable win carries its labels as one JSON value, read here before anything renders. A
   // row whose labels cannot be read is a broken board, never a win with fewer labels than it
   // actually has: a win rendered a label short understates what somebody did at the table, and on
@@ -407,7 +416,8 @@ export default async function Home({ searchParams }:
                     context={counted >= 20 ? 'Latest 20 games' : `${counted} game${counted === 1 ? '' : 's'} counted`}
                     score={shown}
                     scoreTone={shown === '0.0' ? 'neutral' : shown.startsWith('+') ? 'gain' : 'loss'}
-                    house={findHouse(typeof r.house === 'string' ? r.house : null)} />
+                    house={findHouse(typeof r.house === 'string' ? r.house : null)}
+                    badges={badgesByPlayer.get(String(r.id))} />
                 );
               }
               // Total score is all that is left down here: Pts per game returned above, and
@@ -419,7 +429,8 @@ export default async function Home({ searchParams }:
                   overallRank={narrowed ? readOverallRank(r.overall_rank) : null}
                   context={`${Number(r.games_played) || 0} games`} score={shown}
                   scoreTone={value === 0 ? 'neutral' : value > 0 ? 'gain' : 'loss'}
-                  house={findHouse(typeof r.house === 'string' ? r.house : null)} />
+                  house={findHouse(typeof r.house === 'string' ? r.house : null)}
+                  badges={badgesByPlayer.get(String(r.id))} />
               );
             })}
           </ol>

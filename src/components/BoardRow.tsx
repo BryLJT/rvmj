@@ -1,4 +1,10 @@
+import { badgeLabel } from '../lib/badge-art';
+import type { ShownBadge } from '../lib/badges';
 import { NO_HOUSE_LABEL, type House } from '../lib/houses';
+import { BadgeSprite } from './BadgeSprite';
+
+/** Spec 5.1: at most five badges, each on the row's own badge line. */
+const MAX_SHOWN_BADGES = 5;
 
 /**
  * One leaderboard row, house-coloured or neutral. A server component: no interactivity, so it
@@ -20,8 +26,12 @@ import { NO_HOUSE_LABEL, type House } from '../lib/houses';
  * `overallRank` is given only on a board narrowed to one house. `rank` is then the place inside
  * that house and this is the place among everyone, tucked under it so the row keeps its height.
  * It inherits the row's colour like everything else here.
+ *
+ * `badges` (spec 5.1) are the player's chosen badges, in slot order, on their own line under the
+ * context line at 32 px. They are pictures named by aria-label, so the line sets no text colour and
+ * the house rule above is untouched. With none, nothing is rendered and the row is as it was.
  */
-export function BoardRow({ rank, overallRank = null, name, context, score, scoreTone, house }: {
+export function BoardRow({ rank, overallRank = null, name, context, score, scoreTone, house, badges = [] }: {
   rank: number;
   overallRank?: number | null;
   name: string;
@@ -29,7 +39,9 @@ export function BoardRow({ rank, overallRank = null, name, context, score, score
   score: string;
   scoreTone: 'gain' | 'loss' | 'neutral';
   house: House | null;
+  badges?: ShownBadge[];
 }) {
+  const shownBadges = badges.slice(0, MAX_SHOWN_BADGES);
   const directional = scoreTone === 'gain' || scoreTone === 'loss';
   const scoreColour = scoreTone === 'gain' ? 'text-gain' : scoreTone === 'loss' ? 'text-coral' : 'text-muted';
   return (
@@ -45,6 +57,15 @@ export function BoardRow({ rank, overallRank = null, name, context, score, score
         <p className={`truncate font-bold ${house ? '' : 'text-ink'}`}>{name}</p>
         <p className={`truncate text-xs font-semibold ${house ? '' : 'text-muted'}`}>{house ? house.name : NO_HOUSE_LABEL}</p>
         <p className={`truncate text-xs ${house ? '' : 'text-muted'}`}>{context}</p>
+        {shownBadges.length > 0 ? (
+          <ul aria-label="Badges" className="mt-1 flex gap-1">
+            {shownBadges.map((badge, i) => (
+              <li key={i}>
+                <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={32} label={badgeLabel(badge.key, badge.handName)} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       {directional ? (
         <span className={`inline-flex items-center rounded-[9px] border-[1.5px] border-ink bg-surface px-2.5 py-1 text-xl font-extrabold tabular-nums ${scoreColour}`}>

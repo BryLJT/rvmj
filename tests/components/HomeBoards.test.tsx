@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import Link from 'next/link';
 import { academicYearLabel, academicYearOf } from '../../src/lib/academic-year';
 import Home from '../../src/app/page';
@@ -39,6 +39,12 @@ const db = vi.hoisted(() => ({
   yearsError: null as { message: string } | null,
   notableHands: [] as { id: string; name: string; local_name: string | null; rarity: string }[],
   notableHandsError: null as { message: string } | null,
+  // Badges are read by their own database function. Recorded apart from `rpcCalls` so the many
+  // assertions about which BOARD function was asked stay exact, and so a test can say the badge
+  // read never happened at all.
+  badgeCalls: [] as Record<string, unknown>[],
+  badgeResult: { data: [] as Record<string, unknown>[] | null, error: null as { message: string } | null },
+  badgeRejects: false,
 }));
 
 vi.mock('../../src/lib/actions/house', () => ({ chooseHouse: vi.fn() }));
@@ -61,6 +67,13 @@ vi.mock('../../src/lib/supabase/admin', () => ({
     // whole. It is recorded ON the call for the same reason `db.queries` records its own -- a
     // recorder that dropped it would stay green with the slice silently removed.
     rpc: (name: string, args: Record<string, unknown>) => {
+      if (name === 'displayed_badges') {
+        db.badgeCalls.push(args);
+        return {
+          then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
+            (db.badgeRejects ? Promise.reject(new Error('fetch failed')) : Promise.resolve(db.badgeResult)).then(res, rej),
+        };
+      }
       const call: { name: string; args: Record<string, unknown>; from?: number; to?: number } = { name, args };
       db.rpcCalls.push(call);
       const builder = {
@@ -215,6 +228,9 @@ beforeEach(() => {
   db.yearsError = null;
   db.notableHands = [];
   db.notableHandsError = null;
+  db.badgeCalls = [];
+  db.badgeResult = { data: [], error: null };
+  db.badgeRejects = false;
 });
 
 /**
@@ -1491,5 +1507,111 @@ describe('narrowing a board to a house', () => {
       .toBe('/hands?year=all&house=orcaella&hand=h7');
     expect(document.querySelector('a[href^="/hands/c1"]')?.getAttribute('href'))
       .toBe('/hands/c1?year=all&house=orcaella&hand=h7');
+  });
+});
+
+/**
+ * Spec 5.1: a player's chosen badges ride on their row of the two Regular player boards. The
+ * Notable wins board lists wins, not players, and 8 Fei has no badges, so neither ever asks.
+ */
+describe('badges on the board', () => {
+  const badgeRows = [
+    { player_id: 'p2', slot: 2, badge_key: 'legendary_h1', hand_name: 'Thirteen Wonders' },
+    { player_id: 'p1', slot: 1, badge_key: 'games_100', hand_name: null },
+    { player_id: 'p2', slot: 1, badge_key: 'winnings_500', hand_name: null },
+  ];
+  const badgesOf = (name: string) => {
+    const item = screen.getByText(name).closest('li')!;
+    const list = within(item).queryByRole('list', { name: 'Badges' });
+    return list ? within(list).getAllByRole('img').map((image) => image.getAttribute('aria-label')) : [];
+  };
+
+  it('shows each player\'s badges in slot order on Total score, from one read for the sheet', async () => {
+    db.result = { data: players(3), error: null };
+    db.badgeResult = { data: badgeRows, error: null };
+    await renderHome('lifetime', 'all');
+
+    expect(db.badgeCalls).toEqual([{ p_player_ids: ['p1', 'p2', 'p3'] }]);
+    expect(badgesOf('Player 1')).toEqual(['100 games']);
+    expect(badgesOf('Player 2')).toEqual(['Reached +500', 'Thirteen Wonders']);
+    expect(badgesOf('Player 3')).toEqual([]);
+  });
+
+  it('shows them on Pts per game too', async () => {
+    db.rpcResult = { data: [
+      { id: 'p1', display_name: 'Player 1', avg_points: 4, games_counted: 3, house: null, overall_rank: 1 },
+      { id: 'p2', display_name: 'Player 2', avg_points: 2, games_counted: 3, house: null, overall_rank: 2 },
+    ], error: null };
+    db.badgeResult = { data: badgeRows, error: null };
+    await renderHome('form', 'all');
+
+    expect(db.badgeCalls).toEqual([{ p_player_ids: ['p1', 'p2'] }]);
+    expect(badgesOf('Player 2')).toEqual(['Reached +500', 'Thirteen Wonders']);
+  });
+
+  it('reads only the rows on the sheet, never the extra row that says a next sheet exists', async () => {
+    db.result = { data: players(51), error: null };
+    await renderHome('lifetime', 'all');
+    expect(db.badgeCalls).toHaveLength(1);
+    expect(db.badgeCalls[0].p_player_ids).toHaveLength(50);
+    expect(db.badgeCalls[0].p_player_ids).not.toContain('p51');
+  });
+
+  it('never asks for badges on Notable wins', async () => {
+    db.notableHands = CATALOGUE;
+    db.rpcResult = { data: [win('c1', 'Ah Seng', '2026-09-01T00:00:00Z', ['h1'])], error: null };
+    await renderHome('skill', 'all');
+    expect(screen.getByText('Ah Seng')).toBeTruthy();
+    expect(db.badgeCalls).toEqual([]);
+  });
+
+  it('never asks for badges on any 8 Fei board', async () => {
+    db.result = { data: players(2), error: null };
+    db.rpcResult = { data: [
+      { id: 'p1', display_name: 'Player 1', avg_points: 4, games_counted: 3, house: null, overall_rank: 1 },
+    ], error: null };
+    for (const board of ['lifetime', 'form', 'skill']) {
+      cleanup();
+      await renderHome(board, 'all', undefined, undefined, 'fei');
+    }
+    expect(db.badgeCalls).toEqual([]);
+  });
+
+  it('asks for nothing when the sheet has no players', async () => {
+    await renderHome('lifetime', 'all');
+    expect(db.badgeCalls).toEqual([]);
+  });
+
+  it('keeps a player\'s badges whatever house the board is narrowed to', async () => {
+    db.result = { data: [{ ...players(1)[0], house: 'rusa', overall_rank: 4 }], error: null };
+    db.badgeResult = { data: badgeRows, error: null };
+    await renderHome('lifetime', 'all', undefined, undefined, undefined, 'rusa');
+    expect(db.badgeCalls).toEqual([{ p_player_ids: ['p1'] }]);
+    expect(badgesOf('Player 1')).toEqual(['100 games']);
+  });
+
+  it('still renders every row, without badges, when the badge read fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.result = { data: players(3), error: null };
+    db.badgeResult = { data: null, error: { message: 'permission denied' } };
+    await renderHome('lifetime', 'all');
+
+    for (const name of ['Player 1', 'Player 2', 'Player 3']) expect(badgesOf(name)).toEqual([]);
+    expect(screen.queryByRole('list', { name: 'Badges' })).toBeNull();
+    expect(screen.queryByText('Couldn’t load this board')).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('[badges]', 'permission denied');
+    consoleError.mockRestore();
+  });
+
+  it('still renders the board when the badge read throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.result = { data: players(2), error: null };
+    db.badgeRejects = true;
+    await renderHome('lifetime', 'all');
+
+    expect(screen.getByText('Player 2')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Badges' })).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('[badges]', 'fetch failed');
+    consoleError.mockRestore();
   });
 });

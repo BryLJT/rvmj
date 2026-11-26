@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { BoardRow } from '../../src/components/BoardRow';
 import { HOUSES } from '../../src/lib/houses';
 
@@ -122,5 +122,41 @@ describe('leaderboard row', () => {
   it('announces the rank', () => {
     row({ rank: 4 });
     expect(screen.getByLabelText('Rank 4').textContent).toBe('4');
+  });
+
+  /**
+   * Spec 5.1: the badges sit on their own line under the context line, 32 px each. They are
+   * pictures, so they carry no text colour and the house-colour rule above still holds.
+   */
+  it('puts the shown badges on their own line under the context line', () => {
+    row({
+      house: HOUSES.find((h) => h.id === 'rusa')!,
+      badges: [{ key: 'games_100', handName: null }, { key: 'legendary_h1', handName: 'Thirteen Wonders' }],
+    });
+    const list = screen.getByRole('list', { name: 'Badges' });
+    const images = within(list).getAllByRole('img');
+    expect(images.map((image) => image.getAttribute('aria-label'))).toEqual(['100 games', 'Thirteen Wonders']);
+    expect(images.map((image) => image.style.width)).toEqual(['32px', '32px']);
+
+    const context = screen.getByText('3 games');
+    expect(context.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(context.parentElement).toBe(list.parentElement);
+    for (const node of [list, ...list.querySelectorAll('*')]) {
+      expect(node.className).not.toMatch(/\btext-(ink|muted|gain|coral)\b/);
+    }
+  });
+
+  it('never shows more than five badges', () => {
+    row({ badges: Array.from({ length: 6 }, () => ({ key: 'games_50', handName: null })) });
+    expect(within(screen.getByRole('list', { name: 'Badges' })).getAllByRole('img')).toHaveLength(5);
+  });
+
+  it('renders a row with no badges exactly as before', () => {
+    const { container: before } = row();
+    const markup = before.innerHTML;
+    cleanup();
+    const { container: empty } = row({ badges: [] });
+    expect(screen.queryByRole('list', { name: 'Badges' })).toBeNull();
+    expect(empty.innerHTML).toBe(markup);
   });
 });
