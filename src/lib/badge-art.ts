@@ -1,0 +1,39 @@
+/**
+ * THE one place the look of every badge lives (spec 7.1). Each badge is a horizontal strip of
+ * 32 x 32 frames in public/badges/, drawn by scripts/badges/render.py; frame counts here must
+ * match that script. Change a badge's picture or timing here and nowhere else.
+ */
+export type BadgeArt = { src: string; frames: number; durationMs: number };
+
+const calendar = (n: number): BadgeArt => ({ src: `/badges/games-${n}.png`, frames: 16, durationMs: 2000 });
+const treasure = (n: number): BadgeArt => ({ src: `/badges/winnings-${n}.png`, frames: 8, durationMs: 1000 });
+
+/** Games-played and total-winnings ladders, keyed by badge key. */
+export const LADDER_ART: Readonly<Record<string, BadgeArt>> = {
+  games_50: calendar(50),
+  games_100: calendar(100),
+  games_150: calendar(150),
+  games_200: calendar(200),
+  winnings_500: treasure(500),
+  winnings_1000: treasure(1000),
+  winnings_1500: treasure(1500),
+  winnings_2000: treasure(2000),
+};
+
+/**
+ * Legendary hands, keyed by hand NAME: notable_hands.id differs between databases.
+ * The other legendary hands' strips are added here by name once Bryan picks their designs.
+ */
+export const LEGENDARY_ART: Readonly<Record<string, BadgeArt>> = {
+  'Thirteen Wonders': { src: '/badges/legendary-thirteen-wonders.png', frames: 16, durationMs: 2000 },
+};
+
+/** Shown for any legendary hand with no art yet, and for anything unknown: never nothing. */
+export const GENERIC_LEGENDARY: BadgeArt = { src: '/badges/legendary-generic.png', frames: 16, durationMs: 2000 };
+
+export function badgeArt(key: string, handName?: string | null): BadgeArt {
+  const ladder = Object.hasOwn(LADDER_ART, key) ? LADDER_ART[key] : undefined;
+  if (ladder) return ladder;
+  if (handName && Object.hasOwn(LEGENDARY_ART, handName)) return LEGENDARY_ART[handName];
+  return GENERIC_LEGENDARY;
+}
