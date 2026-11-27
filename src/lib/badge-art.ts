@@ -21,12 +21,23 @@ export const LADDER_ART: Readonly<Record<string, BadgeArt>> = {
   winnings_2000: treasure(2000),
 };
 
+const legendary = (slug: string): BadgeArt => ({ src: `/badges/legendary-${slug}.png`, frames: 16, durationMs: 2000, restFrame: 15 });
+
 /**
- * Legendary hands, keyed by hand NAME: notable_hands.id differs between databases.
- * The other legendary hands' strips are added here by name once Bryan picks their designs.
+ * Legendary hands, keyed by hand NAME: notable_hands.id differs between databases. All ten
+ * legendary hands in the catalogue today, each Bryan's pick (badge-art DECISIONS.md, 2026-11-27).
  */
 export const LEGENDARY_ART: Readonly<Record<string, BadgeArt>> = {
-  'Thirteen Wonders': { src: '/badges/legendary-thirteen-wonders.png', frames: 16, durationMs: 2000, restFrame: 15 },
+  'Thirteen Wonders': legendary('thirteen-wonders'),
+  'Heavenly Hand': legendary('heavenly-hand'),
+  'Earthly Hand': legendary('earthly-hand'),
+  'Great Winds': legendary('great-winds'),
+  'Four Concealed Pungs': legendary('four-concealed-pungs'),
+  'All Honors': legendary('all-honors'),
+  'All Green': legendary('all-green'),
+  'Nine Gates': legendary('nine-gates'),
+  'Big Three Dragons': legendary('big-three-dragons'),
+  'Small Four Winds': legendary('small-four-winds'),
 };
 
 /** Shown for any legendary hand with no art yet, and for anything unknown: never nothing. */

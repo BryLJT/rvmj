@@ -45,7 +45,8 @@ describe('BadgeSprite', () => {
   });
 
   it('shows the generic legendary strip for a hand with no art yet, never nothing', () => {
-    render(<BadgeSprite badgeKey="legendary_99" handName="All Green" size={32} label="All Green" />);
+    // A made-up hand on purpose: every real legendary hand now has its own art.
+    render(<BadgeSprite badgeKey="legendary_99" handName="Zz Fictional Test Hand" size={32} label="Zz Fictional Test Hand" />);
     expect(screen.getByRole('img').style.backgroundImage).toContain('/badges/legendary-generic.png');
   });
 });

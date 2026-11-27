@@ -40,6 +40,15 @@ describe('badge art catalogue (spec 7.1)', () => {
     expect(badgeArt('legendary_x', 'Thirteen Wonders').src).toBe('/badges/legendary-thirteen-wonders.png');
   });
 
+  // Every hand the migrations file as legendary has its own picture, so no legendary badge
+  // falls back to the generic tile. Names must match notable_hands.name exactly.
+  it('has its own art for all ten legendary hands', () => {
+    const legendaryHands = ['Thirteen Wonders', 'Heavenly Hand', 'Earthly Hand', 'Great Winds',
+      'Four Concealed Pungs', 'All Honors', 'All Green', 'Nine Gates', 'Big Three Dragons', 'Small Four Winds'];
+    expect(Object.keys(LEGENDARY_ART).sort()).toEqual([...legendaryHands].sort());
+    for (const hand of legendaryHands) expect(badgeArt('legendary_x', hand)).not.toEqual(GENERIC_LEGENDARY);
+  });
+
   it('a legendary hand with no art yet, or no name, gets the generic legendary badge', () => {
     // A made-up hand on purpose: drawing art for a real one later must not break this case.
     expect(badgeArt('legendary_x', 'Zz Fictional Test Hand')).toEqual(GENERIC_LEGENDARY);

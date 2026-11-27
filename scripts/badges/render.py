@@ -2,8 +2,8 @@
 
 Usage: python3 -I scripts/badges/render.py public/badges
 
-The art itself lives in sprites.py, sprites2.py and sprites3.py (the approved drawing
-scripts, unchanged). This file only picks which drawing goes into which strip, plus the
+The art itself lives in sprites.py, sprites2.py, sprites3.py and legendary*.py (the approved
+drawing scripts, unchanged; legendary picks recorded in the badge-art DECISIONS.md, 2026-11-27). This file only picks which drawing goes into which strip, plus the
 generic legendary badge. Frame counts here must match src/lib/badge-art.ts.
 """
 import os
@@ -13,6 +13,9 @@ sys.dont_write_bytecode = True  # keep __pycache__ out of the repo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sprites2 as s2  # noqa: E402
 import sprites3 as s3  # noqa: E402
+import legendary2 as l2  # noqa: E402
+import legendary3 as l3  # noqa: E402
+import legendary4 as l4  # noqa: E402
 
 
 def generic_legendary(c, f):  # a gold-edged ivory tile with a sparkle walking its four corners
@@ -31,6 +34,15 @@ STRIPS = [
     ('winnings-1500', s2.t15k, 8),
     ('winnings-2000', s2.t2k, 8),
     ('legendary-thirteen-wonders', s3.c_name_rack, 16),
+    ('legendary-heavenly-hand', l4.hh1_beam, 16),
+    ('legendary-earthly-hand', l4.ea6_shovel, 16),
+    ('legendary-great-winds', l2.gw4_shuangxi, 16),
+    ('legendary-four-concealed-pungs', l4.cp5_eyes, 16),
+    ('legendary-all-honors', l2.ah2_scroll, 16),
+    ('legendary-all-green', l3.ag1_bamboo, 16),
+    ('legendary-nine-gates', l3.ng2_tunnel, 16),
+    ('legendary-big-three-dragons', l3.bd3_dragon_dance, 16),
+    ('legendary-small-four-winds', l2.sw_xi, 16),
     ('legendary-generic', generic_legendary, 16),
 ]
 
