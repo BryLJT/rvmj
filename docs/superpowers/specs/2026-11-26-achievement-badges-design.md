@@ -191,3 +191,26 @@ they are superseded drafts.
 ## 9. Out of scope, recorded elsewhere
 Faster home-screen opening (KIV) and a "Join match" button for players without NFC are separate requests from the
 same day; see the project notes.
+
+## 10. Follow-up (approved by Bryan 2026-11-27): rare and uncommon hand badges
+
+This section REVERSES the non-goal "No badges for uncommon or rare hands" (Bryan asked the badge-art session for
+badges for every hand type; approved here as option A: shipped after the legendary release).
+
+- **13 new badges**, one per rare and uncommon hand in `notable_hands` today. Rare: Small Three Dragons, Pure Suit,
+  Kong on Kong, Robbing the Kong, Last Tile Catch, Last Discard Catch. Uncommon: All Pungs, Mixed Suit, Men Qing,
+  Hua Shang, All Simples, Ping Hu, Zi Mo. Earned exactly like legendary (section 3/4): the player is the winner of a
+  logged win in an ended Regular game whose labels include that hand; undo removes it; 8 Fei never earns.
+- **Keys:** `rare_<notable_hands.id>`, `uncommon_<notable_hands.id>` (Alfred's call). A hand whose rarity changes
+  later gets a new key; a saved slot holding the old key then reads empty (stale-key rule, section 5.2).
+- **Automatic slots, order B (Bryan):** every legendary badge, then the top winnings step, then the top games step,
+  then rare badges, then uncommon badges; at most 5; inside the legendary, rare and uncommon groups by hand name,
+  then id. Supersedes the automatic rule in 5.2 (which had no rare/uncommon).
+- **Everywhere else unchanged:** board line, Settings (the new badges appear in Earned / Not earned yet, "Not won
+  yet" when not won), result screen card and pop-up ("You won <hand>.").
+- **Badges stay all-time** (Bryan, 2026-11-27): no academic-year reset; year pills only narrow the boards.
+- **Art:** Bryan's picks, rendered unchanged from the badge-art sheets `approved/rare.png` (6 rows) and
+  `approved/uncommon.png` (7 rows); row order and drawing functions in the badge-art `DECISIONS.md`
+  ("SHEETS FOR THE OTHER HANDS"). Art is keyed by hand NAME, like legendary.
+- **Database:** a new migration `0023` replaces the badge functions (0022 is applied on hosted and immutable).
+  Nobody had saved a slot arrangement when 0022 went live, so no data needs moving.
