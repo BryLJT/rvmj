@@ -49,25 +49,18 @@ describe('Refined Tile Club primitives', () => {
     );
   });
 
-  it('puts an extra beside the name, on the name line', () => {
+  // Bryan, 2026-11-27: the badges always sit on their own line under the name, whatever their
+  // number, between the name and the seat, so the name never gives up width to them.
+  it('always puts an extra on its own line under the name, above the seat', () => {
     render(<PlayerRow seat="E" name="Bryan" nameExtra={<span>badges</span>} />);
-    const nameLine = screen.getByText('Bryan').parentElement!.parentElement!;
-    expect(nameLine.contains(screen.getByText('badges'))).toBe(true);
-    expect(nameLine.contains(screen.getByText('East'))).toBe(false);
-  });
-
-  // On a 375px phone three or more 32px badges used to squeeze the name to nothing. The name
-  // now never gives up width to the badges; the badge group drops to a line of its own instead.
-  it('wraps the extras under the name rather than squeezing the name', () => {
-    render(<PlayerRow seat="E" name="Bryan" nameExtra={<span>badges</span>} />);
-    const name = screen.getByText('Bryan').parentElement!;
+    const name = screen.getByText('Bryan');
     const group = screen.getByText('badges').parentElement!;
-    const line = name.parentElement!;
-    expect(line).toBe(group.parentElement);
-    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap']));
-    expect(name.className.split(' ')).toEqual(expect.arrayContaining(['shrink-0', 'max-w-full']));
-    expect(name.className.split(' ')).not.toContain('min-w-0');
-    expect(group.className.split(' ')).toEqual(expect.arrayContaining(['flex-wrap', 'max-w-full']));
+    const seat = screen.getByText('East');
+    expect(name.parentElement).toBe(group.parentElement);
+    expect(group.parentElement).toBe(seat.parentElement);
+    expect(Array.from(name.parentElement!.children)).toEqual([name, group, seat]);
+    expect(group.contains(name)).toBe(false);
+    expect(group.className.split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap']));
   });
 
   it('uses alert semantics only for failures', () => {

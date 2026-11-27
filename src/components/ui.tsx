@@ -69,7 +69,7 @@ export function SeatBadge({ seat }: { seat: Seat }) {
 
 export function PlayerRow({ seat, name, isMe = false, trailing, nameExtra, muted = false }: {
   seat: Seat; name: string; isMe?: boolean; trailing?: ReactNode; muted?: boolean;
-  /** Drawn on the name line, after the name (the match result's new badges). */
+  /** Drawn on its own line under the name (the match result's new badges). */
   nameExtra?: ReactNode;
 }) {
   const nameText = <p className={`truncate font-bold ${muted ? 'text-muted' : 'text-ink'}`}>{name}{isMe ? ' (you)' : ''}</p>;
@@ -77,9 +77,9 @@ export function PlayerRow({ seat, name, isMe = false, trailing, nameExtra, muted
     <li className="flex min-h-16 items-center gap-3 border-b border-divider py-2 last:border-b-0">
       <SeatBadge seat={seat} />
       {/* Without an extra the name line is exactly the plain paragraph it always was. With one,
-          the name never gives up width to it (it truncates only against the whole line), and the
-          extra drops to a line of its own, wrapping there too, when both do not fit side by side. */}
-      <div className="min-w-0 flex-1">{nameExtra ? <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><div className="max-w-full shrink-0">{nameText}</div><div className="flex max-w-full shrink-0 flex-wrap items-center gap-1">{nameExtra}</div></div> : nameText}<p className="text-xs text-muted">{seats[seat]}</p></div>
+          the extra ALWAYS sits on its own line under the name, however many badges it holds
+          (Bryan, 2026-11-27), so the name keeps the full width and every such row looks alike. */}
+      <div className="min-w-0 flex-1">{nameText}{nameExtra ? <div className="mt-1 flex flex-wrap items-center gap-1">{nameExtra}</div> : null}<p className="text-xs text-muted">{seats[seat]}</p></div>
       {trailing ? <div className="shrink-0">{trailing}</div> : null}
     </li>
   );
