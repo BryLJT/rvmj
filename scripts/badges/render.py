@@ -2,8 +2,9 @@
 
 Usage: python3 -I scripts/badges/render.py public/badges
 
-The art itself lives in sprites.py, sprites2.py, sprites3.py and legendary*.py (the approved
-drawing scripts, unchanged; legendary picks recorded in the badge-art DECISIONS.md, 2026-11-27). This file only picks which drawing goes into which strip, plus the
+The art itself lives in sprites.py, sprites2.py, sprites3.py, legendary*.py, kit.py, others_*.py and
+pinghu_skip.py (the approved drawing scripts, unchanged; legendary, rare and uncommon picks recorded in the
+badge-art DECISIONS.md, 2026-11-27, "Status" and "SHEETS FOR THE OTHER HANDS"). This file only picks which drawing goes into which strip, plus the
 generic legendary badge. Frame counts here must match src/lib/badge-art.ts.
 """
 import os
@@ -16,6 +17,13 @@ import sprites3 as s3  # noqa: E402
 import legendary2 as l2  # noqa: E402
 import legendary3 as l3  # noqa: E402
 import legendary4 as l4  # noqa: E402
+import others_rare as orare  # noqa: E402
+import others_uncommon as ounc  # noqa: E402
+import others_round2 as o2  # noqa: E402
+import others_round3 as o3  # noqa: E402
+import others_round4 as o4  # noqa: E402
+import others_round5 as o5  # noqa: E402
+import pinghu_skip as pk  # noqa: E402
 
 
 def generic_legendary(c, f):  # a gold-edged ivory tile with a sparkle walking its four corners
@@ -44,6 +52,21 @@ STRIPS = [
     ('legendary-big-three-dragons', l3.bd3_dragon_dance, 16),
     ('legendary-small-four-winds', l2.sw_xi, 16),
     ('legendary-generic', generic_legendary, 16),
+    # rare: rows 0-5 of the badge-art approved/rare.png
+    ('rare-small-three-dragons', o2.sd11_tail_chase, 16),
+    ('rare-pure-suit', o2.PURE_GREEN[0], 16),
+    ('rare-kong-on-kong', orare.kk1_sprout_bloom, 16),
+    ('rare-robbing-the-kong', orare.rk1_grab, 16),
+    ('rare-last-tile-catch', o2.lm4_night_boat, 16),
+    ('rare-last-discard-catch', orare.ld4_salmon, 16),
+    # uncommon: rows 0-6 of the badge-art approved/uncommon.png
+    ('uncommon-all-pungs', ounc.ap4_cards, 16),
+    ('uncommon-mixed-suit', o4.mx6_sorted_drop, 16),
+    ('uncommon-men-qing', ounc.mq1_door, 16),
+    ('uncommon-hua-shang', ounc.hs3_pot_lift, 16),
+    ('uncommon-all-simples', o3.sm8_slide_off, 16),
+    ('uncommon-ping-hu', pk.sk12_gold_splash, 16),
+    ('uncommon-zi-mo', o5.zx24_wall_slam, 16),
 ]
 
 

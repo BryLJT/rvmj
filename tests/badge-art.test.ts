@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { badgeArt, GENERIC_LEGENDARY, LADDER_ART, LEGENDARY_ART, type BadgeArt } from '../src/lib/badge-art';
+import { badgeArt, GENERIC_LEGENDARY, HAND_ART, LADDER_ART, type BadgeArt } from '../src/lib/badge-art';
 
 /** PNG header: width and height are big-endian u32s at bytes 16-23 (IHDR). */
 function pngSize(src: string) {
@@ -12,7 +12,7 @@ function pngSize(src: string) {
 describe('badge art catalogue (spec 7.1)', () => {
   const all: [string, BadgeArt][] = [
     ...Object.entries(LADDER_ART),
-    ...Object.entries(LEGENDARY_ART),
+    ...Object.entries(HAND_ART),
     ['generic', GENERIC_LEGENDARY],
   ];
 
@@ -45,8 +45,24 @@ describe('badge art catalogue (spec 7.1)', () => {
   it('has its own art for all ten legendary hands', () => {
     const legendaryHands = ['Thirteen Wonders', 'Heavenly Hand', 'Earthly Hand', 'Great Winds',
       'Four Concealed Pungs', 'All Honors', 'All Green', 'Nine Gates', 'Big Three Dragons', 'Small Four Winds'];
-    expect(Object.keys(LEGENDARY_ART).sort()).toEqual([...legendaryHands].sort());
     for (const hand of legendaryHands) expect(badgeArt('legendary_x', hand)).not.toEqual(GENERIC_LEGENDARY);
+  });
+
+  // Spec 10: one picture per rare and uncommon hand in notable_hands today (0001, 0013, 0015).
+  it('has art for exactly the 23 hands: ten legendary, six rare, seven uncommon', () => {
+    const hands = ['Thirteen Wonders', 'Heavenly Hand', 'Earthly Hand', 'Great Winds',
+      'Four Concealed Pungs', 'All Honors', 'All Green', 'Nine Gates', 'Big Three Dragons', 'Small Four Winds',
+      'Small Three Dragons', 'Pure Suit', 'Kong on Kong', 'Robbing the Kong', 'Last Tile Catch', 'Last Discard Catch',
+      'All Pungs', 'Mixed Suit', 'Men Qing', 'Hua Shang', 'All Simples', 'Ping Hu', 'Zi Mo'];
+    expect(Object.keys(HAND_ART).sort()).toEqual([...hands].sort());
+    for (const hand of hands) expect(badgeArt('rare_x', hand)).not.toEqual(GENERIC_LEGENDARY);
+  });
+
+  it('rare and uncommon art is keyed by hand name too', () => {
+    expect(badgeArt('rare_x', 'Pure Suit').src).toBe('/badges/rare-pure-suit.png');
+    expect(badgeArt('uncommon_x', 'Zi Mo').src).toBe('/badges/uncommon-zi-mo.png');
+    const art = badgeArt('rare_x', 'Pure Suit');
+    expect([art.frames, art.durationMs, art.restFrame]).toEqual([16, 2000, 15]);
   });
 
   it('a legendary hand with no art yet, or no name, gets the generic legendary badge', () => {
