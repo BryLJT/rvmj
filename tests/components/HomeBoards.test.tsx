@@ -1541,6 +1541,12 @@ describe('badges on the board', () => {
     expect(badgesOf('Player 1')).toEqual(['100 games']);
     expect(badgesOf('Player 2')).toEqual(['Reached +500', 'Thirteen Wonders']);
     expect(badgesOf('Player 3')).toEqual([]);
+
+    // The badge line is the row's own grid item, spanning the name and score columns.
+    const row = screen.getByText('Player 1').closest('li')!;
+    const line = within(row).getByRole('list', { name: 'Badges' });
+    expect(line.parentElement).toBe(row);
+    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['col-start-2', 'col-span-2']));
   });
 
   it('shows them on Pts per game too', async () => {

@@ -28,7 +28,7 @@ export function BrandMark() {
 
 export function PageHeader({ title, description, eyebrow, backHref, trailing, titleRef }: {
   title: string; description?: string; eyebrow?: string; backHref?: string; trailing?: ReactNode;
-  /** Given, the title also takes programmatic focus (tabIndex -1), e.g. as a dialog's return point. */
+  /** Given, the title also takes programmatic focus (tabIndex -1, no outline: never a Tab stop), e.g. as a dialog's return point. */
   titleRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
@@ -39,7 +39,7 @@ export function PageHeader({ title, description, eyebrow, backHref, trailing, ti
           `mt-3` moves from the heading to this row so a header with no trailing action lays out
           exactly as it did before. */}
       <div className="mt-3 flex items-start justify-between gap-4">
-        <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.04em] sm:text-4xl">{title}</h1>
+        <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={`max-w-2xl text-3xl font-extrabold leading-tight tracking-[-0.04em] sm:text-4xl${titleRef ? ' focus:outline-none!' : ''}`}>{title}</h1>
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </div>
       {description ? <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">{description}</p> : null}

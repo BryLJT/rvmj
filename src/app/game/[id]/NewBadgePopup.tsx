@@ -112,7 +112,7 @@ export function NewBadgePopup({ badges, onClose, returnFocusTo }: {
         <div className="mx-auto mt-4 flex w-fit items-center justify-center rounded-[14px] border-2 border-ink bg-amber-soft p-4">
           <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={128} label={label} />
         </div>
-        <h2 ref={titleRef} tabIndex={-1} id={titleId} className="mt-4 text-2xl font-extrabold tracking-[-0.04em]">
+        <h2 ref={titleRef} tabIndex={-1} id={titleId} className="mt-4 text-2xl font-extrabold tracking-[-0.04em] focus:outline-none!">
           {label}
         </h2>
         <p className="mt-2 text-sm leading-6 text-muted">{badgeMeaning(badge)}</p>

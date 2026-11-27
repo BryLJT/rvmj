@@ -3,10 +3,11 @@
  * 32 x 32 frames in public/badges/, drawn by scripts/badges/render.py; frame counts here must
  * match that script. Change a badge's picture or timing here and nowhere else.
  */
-export type BadgeArt = { src: string; frames: number; durationMs: number };
+/** `restFrame` is the frame shown under reduced motion: the finished picture (the last frame). */
+export type BadgeArt = { src: string; frames: number; durationMs: number; restFrame: number };
 
-const calendar = (n: number): BadgeArt => ({ src: `/badges/games-${n}.png`, frames: 16, durationMs: 2000 });
-const treasure = (n: number): BadgeArt => ({ src: `/badges/winnings-${n}.png`, frames: 8, durationMs: 1000 });
+const calendar = (n: number): BadgeArt => ({ src: `/badges/games-${n}.png`, frames: 16, durationMs: 2000, restFrame: 15 });
+const treasure = (n: number): BadgeArt => ({ src: `/badges/winnings-${n}.png`, frames: 8, durationMs: 1000, restFrame: 7 });
 
 /** Games-played and total-winnings ladders, keyed by badge key. */
 export const LADDER_ART: Readonly<Record<string, BadgeArt>> = {
@@ -25,11 +26,11 @@ export const LADDER_ART: Readonly<Record<string, BadgeArt>> = {
  * The other legendary hands' strips are added here by name once Bryan picks their designs.
  */
 export const LEGENDARY_ART: Readonly<Record<string, BadgeArt>> = {
-  'Thirteen Wonders': { src: '/badges/legendary-thirteen-wonders.png', frames: 16, durationMs: 2000 },
+  'Thirteen Wonders': { src: '/badges/legendary-thirteen-wonders.png', frames: 16, durationMs: 2000, restFrame: 15 },
 };
 
 /** Shown for any legendary hand with no art yet, and for anything unknown: never nothing. */
-export const GENERIC_LEGENDARY: BadgeArt = { src: '/badges/legendary-generic.png', frames: 16, durationMs: 2000 };
+export const GENERIC_LEGENDARY: BadgeArt = { src: '/badges/legendary-generic.png', frames: 16, durationMs: 2000, restFrame: 15 };
 
 export function badgeArt(key: string, handName?: string | null): BadgeArt {
   const ladder = Object.hasOwn(LADDER_ART, key) ? LADDER_ART[key] : undefined;

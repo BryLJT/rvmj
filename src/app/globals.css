@@ -59,6 +59,6 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
-  /* Badges hold still on frame 1. */
-  .badge-sprite { animation: none; }
+  /* Badges hold still on the finished picture (restFrame), e.g. the calendar showing its new number. */
+  .badge-sprite { animation: none; background-position-x: var(--badge-rest); }
 }

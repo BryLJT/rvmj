@@ -127,8 +127,10 @@ describe('leaderboard row', () => {
   /**
    * Spec 5.1: the badges sit on their own line under the context line, 32 px each. They are
    * pictures, so they carry no text colour and the house-colour rule above still holds.
+   * The line is its own grid item spanning the name and score columns (grid-column 2 / 4), so
+   * five badges fit on one line at 375 px instead of wrapping inside the name column.
    */
-  it('puts the shown badges on their own line under the context line', () => {
+  it('puts the shown badges on their own line under the context line, spanning name and score', () => {
     row({
       house: HOUSES.find((h) => h.id === 'rusa')!,
       badges: [{ key: 'games_100', handName: null }, { key: 'legendary_h1', handName: 'Thirteen Wonders' }],
@@ -140,7 +142,12 @@ describe('leaderboard row', () => {
 
     const context = screen.getByText('3 games');
     expect(context.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(context.parentElement).toBe(list.parentElement);
+    const rowItem = screen.getAllByRole('listitem')[0];
+    expect(list.parentElement).toBe(rowItem);
+    expect(context.parentElement).not.toBe(list.parentElement);
+    expect(list.className.split(' ')).toEqual(expect.arrayContaining(['col-start-2', 'col-span-2']));
+    // Last in the row, after the score, so it lands on a grid row of its own.
+    expect(rowItem.lastElementChild).toBe(list);
     for (const node of [list, ...list.querySelectorAll('*')]) {
       expect(node.className).not.toMatch(/\btext-(ink|muted|gain|coral)\b/);
     }

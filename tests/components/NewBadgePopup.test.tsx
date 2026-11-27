@@ -49,6 +49,12 @@ describe('NewBadgePopup', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '100 games' }));
   });
 
+  /** Focused from code only (tabIndex -1, never a Tab stop), so it draws no focus outline. */
+  it('draws no focus outline on the heading it focuses', () => {
+    render(<NewBadgePopup badges={two} onClose={() => {}} />);
+    expect(screen.getByRole('heading', { name: '100 games' }).className.split(' ')).toContain('focus:outline-none!');
+  });
+
   it('keeps Tab inside the dialog', () => {
     render(<NewBadgePopup badges={two} onClose={() => {}} />);
     const link = screen.getByRole('link', { name: 'Choose where it shows' });

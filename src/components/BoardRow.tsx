@@ -27,8 +27,8 @@ const MAX_SHOWN_BADGES = 5;
  * that house and this is the place among everyone, tucked under it so the row keeps its height.
  * It inherits the row's colour like everything else here.
  *
- * `badges` (spec 5.1) are the player's chosen badges, in slot order, on their own line under the
- * context line at 32 px. They are pictures named by aria-label, so the line sets no text colour and
+ * `badges` (spec 5.1) are the player's chosen badges, in slot order, at 32 px on their own grid
+ * row under the context line, spanning the name and score columns. They are pictures named by aria-label, so the line sets no text colour and
  * the house rule above is untouched. With none, nothing is rendered and the row is as it was.
  */
 export function BoardRow({ rank, overallRank = null, name, context, score, scoreTone, house, badges = [] }: {
@@ -57,15 +57,6 @@ export function BoardRow({ rank, overallRank = null, name, context, score, score
         <p className={`truncate font-bold ${house ? '' : 'text-ink'}`}>{name}</p>
         <p className={`truncate text-xs font-semibold ${house ? '' : 'text-muted'}`}>{house ? house.name : NO_HOUSE_LABEL}</p>
         <p className={`truncate text-xs ${house ? '' : 'text-muted'}`}>{context}</p>
-        {shownBadges.length > 0 ? (
-          <ul role="list" aria-label="Badges" className="mt-1 flex flex-wrap gap-1">
-            {shownBadges.map((badge) => (
-              <li key={badge.key}>
-                <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={32} label={badgeLabel(badge.key, badge.handName)} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
       {directional ? (
         <span className={`inline-flex items-center rounded-[9px] border-[1.5px] border-ink bg-surface px-2.5 py-1 text-xl font-extrabold tabular-nums ${scoreColour}`}>
@@ -74,6 +65,17 @@ export function BoardRow({ rank, overallRank = null, name, context, score, score
       ) : (
         <span className={`text-xl font-extrabold tabular-nums ${house ? '' : scoreColour}`}>{score}</span>
       )}
+      {shownBadges.length > 0 ? (
+        // Its own grid item on a row of its own, under the name AND the score, so five 32 px
+        // badges fit on one line at 375 px. -mt-2 pulls the row gap (gap-3) down to 4 px.
+        <ul role="list" aria-label="Badges" className="col-span-2 col-start-2 -mt-2 flex flex-wrap gap-1">
+          {shownBadges.map((badge) => (
+            <li key={badge.key}>
+              <BadgeSprite badgeKey={badge.key} handName={badge.handName} size={32} label={badgeLabel(badge.key, badge.handName)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </li>
   );
 }

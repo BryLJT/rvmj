@@ -22,6 +22,10 @@ describe('badge art catalogue (spec 7.1)', () => {
     expect(height).toBe(32);
   });
 
+  it.each(all)('reduced motion rests on the finished picture, the last frame: %s', (_name, art) => {
+    expect(art.restFrame).toBe(art.frames - 1);
+  });
+
   it('ladder art is keyed by badge key, with its own frames and loop length', () => {
     const games = badgeArt('games_100');
     expect(games.src).toBe('/badges/games-100.png');

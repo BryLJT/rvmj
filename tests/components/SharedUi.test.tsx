@@ -121,10 +121,12 @@ describe('Refined Tile Club primitives', () => {
     const ref = { current: null as HTMLHeadingElement | null };
     const { rerender } = render(<PageHeader title="Final result" />);
     expect(screen.getByRole('heading', { name: 'Final result' }).hasAttribute('tabindex')).toBe(false);
+    expect(screen.getByRole('heading', { name: 'Final result' }).className).not.toContain('focus:outline-none!');
     rerender(<PageHeader title="Final result" titleRef={ref} />);
     const heading = screen.getByRole('heading', { name: 'Final result' });
     expect(ref.current).toBe(heading);
     expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(heading.className.split(' ')).toContain('focus:outline-none!');
     heading.focus();
     expect(document.activeElement).toBe(heading);
   });

@@ -35,6 +35,15 @@ describe('BadgeSprite', () => {
     expect(el.style.getPropertyValue('--badge-duration')).toBe('1000ms');
   });
 
+  it('hands reduced motion the finished frame to rest on', () => {
+    render(<BadgeSprite badgeKey="games_50" size={64} label="50 games" />);
+    // Frame 15 of 16 × 64 px: the calendar showing 50, not 49.
+    expect(screen.getByRole('img').style.getPropertyValue('--badge-rest')).toBe('-960px');
+    cleanup();
+    render(<BadgeSprite badgeKey="winnings_500" size={32} label="Reached +500" />);
+    expect(screen.getByRole('img').style.getPropertyValue('--badge-rest')).toBe('-224px');
+  });
+
   it('shows the generic legendary strip for a hand with no art yet, never nothing', () => {
     render(<BadgeSprite badgeKey="legendary_99" handName="All Green" size={32} label="All Green" />);
     expect(screen.getByRole('img').style.backgroundImage).toContain('/badges/legendary-generic.png');
