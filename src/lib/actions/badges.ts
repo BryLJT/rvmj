@@ -12,12 +12,20 @@ const REFUSALS = new Set(['badge not earned', 'badge placed twice', 'five slots 
 
 const LADDER_ORDER = Object.keys(LADDER_ART);
 
-/** Games steps, then winnings steps, each low to high; then legendary hands by name. */
+const RARITY_ORDER = ['legendary', 'rare', 'uncommon'];
+
+const rarityRank = (key: string) => {
+  const rank = RARITY_ORDER.indexOf(key.slice(0, key.indexOf('_')));
+  return rank === -1 ? RARITY_ORDER.length : rank;
+};
+
+/** Games steps, then winnings steps, each low to high; then hands: legendary, rare, uncommon, each by name. */
 function catalogueOrder(a: ShownBadge, b: ShownBadge): number {
   const ia = LADDER_ORDER.indexOf(a.key);
   const ib = LADDER_ORDER.indexOf(b.key);
   if (ia !== -1 || ib !== -1) return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
-  return (a.handName ?? '').localeCompare(b.handName ?? '') || a.key.localeCompare(b.key);
+  return rarityRank(a.key) - rarityRank(b.key)
+    || (a.handName ?? '').localeCompare(b.handName ?? '') || a.key.localeCompare(b.key);
 }
 
 function fail(message: string): { status: 'failed' } {
@@ -41,7 +49,7 @@ export async function getMyBadges(): Promise<MyBadgesResult> {
       admin.rpc('displayed_badges', { p_player_ids: [user.id] }),
       admin.rpc('badge_progress', { p_player_id: user.id }),
       admin.from('player_badge_slots').select('slots').eq('player_id', user.id).maybeSingle(),
-      admin.from('notable_hands').select('id, name').eq('rarity', 'legendary').order('name').order('id'),
+      admin.from('notable_hands').select('id, name, rarity').in('rarity', RARITY_ORDER).order('name').order('id'),
     ]);
     for (const read of [earnedRead, displayedRead, progressRead, savedRead, handsRead]) {
       if (read.error) return fail(read.error.message);
@@ -68,14 +76,17 @@ export async function getMyBadges(): Promise<MyBadgesResult> {
       ? Array.from({ length: SLOT_COUNT }, (_, i) => (typeof savedSlots[i] === 'string' ? savedSlots[i] as string : null))
       : null;
 
-    const legendaryCatalogue = ((handsRead.data ?? []) as { id: unknown; name: unknown }[])
-      .filter((hand) => typeof hand.id === 'string' && typeof hand.name === 'string')
-      .map((hand) => ({ key: `legendary_${hand.id as string}`, handName: hand.name as string }));
+    // Keyed exactly as 0023 keys a hand badge: the hand's rarity, then its id.
+    const handCatalogue = ((handsRead.data ?? []) as { id: unknown; name: unknown; rarity: unknown }[])
+      .filter((hand) => typeof hand.id === 'string' && typeof hand.name === 'string'
+        && typeof hand.rarity === 'string' && RARITY_ORDER.includes(hand.rarity))
+      .map((hand) => ({ key: `${hand.rarity as string}_${hand.id as string}`, handName: hand.name as string }))
+      .sort(catalogueOrder);
 
     return {
       status: 'ok',
       earned,
-      legendaryCatalogue,
+      handCatalogue,
       saved,
       displayed,
       progress: { gamesPlayed: Number(progressRow?.games_played) || 0, bestTotal: Number(progressRow?.best_total) || 0 },

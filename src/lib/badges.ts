@@ -43,7 +43,8 @@ export async function readDisplayedBadges(playerIds: string[]): Promise<Map<stri
 export type MyBadges = {
   status: 'ok';
   earned: ShownBadge[];
-  legendaryCatalogue: { key: string; handName: string }[];
+  /** Every hand badge there is (legendary, rare, uncommon), whether earned or not, for Settings. */
+  handCatalogue: { key: string; handName: string }[];
   saved: (string | null)[] | null;
   displayed: (ShownBadge | null)[];
   progress: { gamesPlayed: number; bestTotal: number };

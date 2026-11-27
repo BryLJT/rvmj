@@ -59,6 +59,9 @@ describe('badgeLabel', () => {
     expect(badgeLabel('winnings_1500')).toBe('Reached +1,500');
     expect(badgeLabel('legendary_x', 'All Green')).toBe('All Green');
     expect(badgeLabel('legendary_x')).toBe('Badge');
+    expect(badgeLabel('rare_x', 'Pure Suit')).toBe('Pure Suit');
+    expect(badgeLabel('uncommon_x', 'Zi Mo')).toBe('Zi Mo');
+    expect(badgeLabel('rare_x')).toBe('Badge');
     expect(badgeLabel('mystery')).toBe('Badge');
   });
 });

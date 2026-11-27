@@ -48,14 +48,14 @@ export function BadgeSlots({ name, house, initial }: { name: string; house: Hous
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
-  const { earned, legendaryCatalogue, progress } = initial;
+  const { earned, handCatalogue, progress } = initial;
 
   const byKey = new Map(earned.map((badge) => [badge.key, badge]));
   const slots = view.displayed.map((badge) => badge?.key ?? null);
   const shown = view.displayed.filter((badge): badge is ShownBadge => badge !== null);
   const notEarned = [
     ...Object.keys(LADDER_ART).map((key) => ({ key, handName: null as string | null })),
-    ...legendaryCatalogue,
+    ...handCatalogue,
   ].filter((badge) => !byKey.has(badge.key));
 
   const save = async (next: (string | null)[] | null) => {

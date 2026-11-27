@@ -21,7 +21,7 @@ type Result = { data: unknown; error: unknown };
 /** A query builder that answers with `result` however the chain ends (awaited, or maybeSingle()). */
 const query = (result: Result) => {
   const chain: Record<string, unknown> = {};
-  for (const step of ['select', 'eq', 'order']) chain[step] = vi.fn(() => chain);
+  for (const step of ['select', 'eq', 'in', 'order']) chain[step] = vi.fn(() => chain);
   chain.maybeSingle = vi.fn(async () => result);
   chain.then = (resolve: (value: Result) => unknown, reject: (reason: unknown) => unknown) =>
     Promise.resolve(result).then(resolve, reject);
@@ -121,7 +121,9 @@ describe('getMyBadges', () => {
         data: [
           ladderRow('winnings_1000'), ladderRow('games_200'), ladderRow('games_50'), ladderRow('winnings_500'),
           ladderRow('games_150'), ladderRow('winnings_2000'), ladderRow('games_100'), ladderRow('winnings_1500'),
+          { player_id: USER, badge_key: 'uncommon_u-allp', hand_name: 'All Pungs', earned_game_id: 'g', earned_at: 't' },
           { player_id: USER, badge_key: `legendary_${WONDERS}`, hand_name: 'Thirteen Wonders', earned_game_id: 'g', earned_at: 't' },
+          { player_id: USER, badge_key: 'rare_r-pure', hand_name: 'Pure Suit', earned_game_id: 'g', earned_at: 't' },
         ],
         error: null,
       },
@@ -136,23 +138,35 @@ describe('getMyBadges', () => {
     },
     tables: {
       player_badge_slots: { data: { slots: [`legendary_${WONDERS}`, null, 'games_200', null, null] }, error: null },
-      notable_hands: { data: [{ id: WONDERS, name: 'Thirteen Wonders' }, { id: GATES, name: 'Nine Gates' }], error: null },
+      notable_hands: {
+        data: [
+          { id: 'u-zimo', name: 'Zi Mo', rarity: 'uncommon' }, { id: 'r-pure', name: 'Pure Suit', rarity: 'rare' },
+          { id: WONDERS, name: 'Thirteen Wonders', rarity: 'legendary' }, { id: 'u-allp', name: 'All Pungs', rarity: 'uncommon' },
+          { id: GATES, name: 'Nine Gates', rarity: 'legendary' }, { id: 'r-kong', name: 'Kong on Kong', rarity: 'rare' },
+        ],
+        error: null,
+      },
     },
   });
 
-  it('lists every games step, every winnings step and every legendary hand', async () => {
+  it('lists every games step, every winnings step and every hand of every rarity', async () => {
     everything();
     const result = await getMyBadges();
     if (result.status !== 'ok') throw new Error(`expected ok, got ${result.status}`);
     expect(result.earned.map((badge) => badge.key)).toEqual([
       'games_50', 'games_100', 'games_150', 'games_200',
       'winnings_500', 'winnings_1000', 'winnings_1500', 'winnings_2000',
-      `legendary_${WONDERS}`,
+      `legendary_${WONDERS}`, 'rare_r-pure', 'uncommon_u-allp',
     ]);
-    expect(result.earned.at(-1)).toEqual({ key: `legendary_${WONDERS}`, handName: 'Thirteen Wonders' });
-    expect(result.legendaryCatalogue).toEqual([
-      { key: `legendary_${WONDERS}`, handName: 'Thirteen Wonders' },
+    expect(result.earned.at(-3)).toEqual({ key: `legendary_${WONDERS}`, handName: 'Thirteen Wonders' });
+    // Every hand, keyed by its rarity, in the order legendary, rare, uncommon, each by name (spec 10).
+    expect(result.handCatalogue).toEqual([
       { key: `legendary_${GATES}`, handName: 'Nine Gates' },
+      { key: `legendary_${WONDERS}`, handName: 'Thirteen Wonders' },
+      { key: 'rare_r-kong', handName: 'Kong on Kong' },
+      { key: 'rare_r-pure', handName: 'Pure Suit' },
+      { key: 'uncommon_u-allp', handName: 'All Pungs' },
+      { key: 'uncommon_u-zimo', handName: 'Zi Mo' },
     ]);
     expect(result.progress).toEqual({ gamesPlayed: 214, bestTotal: 2140 });
   });
@@ -171,7 +185,7 @@ describe('getMyBadges', () => {
     admin();
     const result = await getMyBadges();
     expect(result).toEqual({
-      status: 'ok', earned: [], legendaryCatalogue: [], saved: null,
+      status: 'ok', earned: [], handCatalogue: [], saved: null,
       displayed: [null, null, null, null, null], progress: { gamesPlayed: 0, bestTotal: 0 },
     });
   });

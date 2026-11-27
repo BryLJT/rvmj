@@ -15,7 +15,7 @@ function badgeMeaning({ key, handName }: ShownBadge): string {
   if (games) return `You have played ${Number(games[1]).toLocaleString('en-US')} games at RVMJ.`;
   const winnings = /^winnings_(\d+)$/.exec(key);
   if (winnings) return `Your total score reached +${Number(winnings[1]).toLocaleString('en-US')} points.`;
-  return handName ? `You won ${handName}.` : 'You won a legendary hand.';
+  return handName ? `You won ${handName}.` : 'You won a notable hand.';
 }
 
 /**

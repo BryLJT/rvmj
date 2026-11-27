@@ -37,7 +37,7 @@ beforeEach(() => {
   mocks.redirect.mockImplementation(() => { throw new Error('NEXT_REDIRECT'); });
   mocks.createAdminClient.mockReturnValue(profile({ display_name: 'Bryan Lim', house: 'orcaella' }));
   mocks.getMyBadges.mockResolvedValue({
-    status: 'ok', earned: [], legendaryCatalogue: [], saved: null,
+    status: 'ok', earned: [], handCatalogue: [], saved: null,
     displayed: [null, null, null, null, null], progress: { gamesPlayed: 0, bestTotal: 0 },
   });
 });

@@ -68,12 +68,15 @@ export function badgeArt(key: string, handName?: string | null): BadgeArt {
   return GENERIC_LEGENDARY;
 }
 
+/** A hand badge's key: its hand's rarity, then the hand's id (0023). */
+const HAND_KEY = /^(legendary|rare|uncommon)_/;
+
 /** What a badge is called, for its aria-label and caption: '100 games', 'Reached +1,000', or the hand name. */
 export function badgeLabel(key: string, handName?: string | null): string {
   const games = /^games_(\d+)$/.exec(key);
   if (games) return `${games[1]} games`;
   const winnings = /^winnings_(\d+)$/.exec(key);
   if (winnings) return `Reached +${Number(winnings[1]).toLocaleString('en-US')}`;
-  if (key.startsWith('legendary_') && handName) return handName;
+  if (HAND_KEY.test(key) && handName) return handName;
   return 'Badge';
 }

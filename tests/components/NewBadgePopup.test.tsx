@@ -44,6 +44,12 @@ describe('NewBadgePopup', () => {
     expect(screen.getByRole('button', { name: 'Nice' })).toBeDefined();
   });
 
+  it('names the hand for a rare or uncommon badge too', () => {
+    render(<NewBadgePopup badges={[{ key: 'uncommon_x', handName: 'Zi Mo' }]} onClose={() => {}} />);
+    expect(screen.getByRole('heading', { name: 'Zi Mo' })).toBeDefined();
+    expect(screen.getByText('You won Zi Mo.')).toBeDefined();
+  });
+
   it('puts focus on the heading, not on a button, when it opens', () => {
     render(<NewBadgePopup badges={two} onClose={() => {}} />);
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '100 games' }));

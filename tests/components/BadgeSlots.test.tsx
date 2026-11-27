@@ -18,7 +18,7 @@ const mine = (over: Partial<MyBadges> = {}): MyBadges => ({
     { key: 'winnings_500', handName: null },
     { key: WONDERS, handName: 'Thirteen Wonders' },
   ],
-  legendaryCatalogue: [{ key: WONDERS, handName: 'Thirteen Wonders' }, { key: GATES, handName: 'Nine Gates' }],
+  handCatalogue: [{ key: WONDERS, handName: 'Thirteen Wonders' }, { key: GATES, handName: 'Nine Gates' }],
   saved: null,
   displayed: [{ key: WONDERS, handName: 'Thirteen Wonders' }, { key: 'winnings_500', handName: null }, { key: 'games_100', handName: null }, null, null],
   progress: { gamesPlayed: 114, bestTotal: 1267 },
