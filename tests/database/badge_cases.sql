@@ -152,9 +152,11 @@ select badge_test.assert_true(
 -- Legendary hands
 -- ---------------------------------------------------------------------------
 select badge_test.assert_true(
-  (select array_agg(badge_key || '|' || hand_name || '|' || earned_game_id) from player_badges(array[badge_test.p(9)]))
-    = array[badge_test.legendary('Heavenly Hand') || '|Heavenly Hand|' || badge_test.g(9, 1)],
-  'a {legendary, uncommon} claim on an ended Regular game earns legendary_<id> named after the legendary hand; the fei and active claims earn nothing');
+  (select array_agg(badge_key || '|' || hand_name || '|' || earned_game_id order by badge_key) from player_badges(array[badge_test.p(9)]))
+    = array[badge_test.legendary('Heavenly Hand') || '|Heavenly Hand|' || badge_test.g(9, 1),
+            'uncommon_' || badge_test.hand('All Pungs') || '|All Pungs|' || badge_test.g(9, 1)],
+  -- Since 0023 (spec section 10) the uncommon label earns its own badge too.
+  'a {legendary, uncommon} claim on an ended Regular game earns legendary_<id> named after the legendary hand (and, since 0023, uncommon_<id>); the fei and active claims earn nothing');
 select badge_test.assert_true(
   (select count(*) = 0 from match_badges(badge_test.g(9, 2))) and (select count(*) = 0 from match_badges(badge_test.g(9, 3))),
   'match_badges of an 8 Fei game or an active game is empty');
@@ -163,10 +165,11 @@ select badge_test.assert_true(
 -- Undo
 -- ---------------------------------------------------------------------------
 select update_notable_win_hands(badge_test.claim_id(3), badge_test.p(9), array[badge_test.hand('All Pungs')]);
-select badge_test.assert_true(badge_test.keys(9) = '{}', 'retagging the win to uncommon only removes the legendary badge');
+select badge_test.assert_true(badge_test.keys(9) = array['uncommon_' || badge_test.hand('All Pungs')],
+  'retagging the win to uncommon only removes the legendary badge (the uncommon one stays, since 0023)');
 select update_notable_win_hands(badge_test.claim_id(3), badge_test.p(9),
   array[badge_test.hand('Heavenly Hand'), badge_test.hand('All Pungs')]);
-select badge_test.assert_true(badge_test.keys(9) = array[badge_test.legendary('Heavenly Hand')],
+select badge_test.assert_true(badge_test.keys(9) = array[badge_test.legendary('Heavenly Hand'), 'uncommon_' || badge_test.hand('All Pungs')],
   'retagging it back brings the badge back');
 select delete_notable_win(badge_test.claim_id(3), badge_test.p(9));
 select badge_test.assert_true(badge_test.keys(9) = '{}', 'deleting the win removes the legendary badge');

@@ -134,6 +134,7 @@ apply rvmj_clean 0019_dragons_and_winds_legendary.sql
 apply rvmj_clean 0020_game_history.sql
 apply rvmj_clean 0021_edit_and_delete_notable_win.sql
 apply rvmj_clean 0022_achievement_badges.sql
+apply rvmj_clean 0023_hand_badges.sql
 # Coverage guard: the clean replay must apply EVERY migration on disk. Without this a new
 # migration file can be added and silently never replayed, which is how 0005 went uncovered
 # until the Task 18 review caught it by hand.
@@ -183,6 +184,7 @@ apply rvmj_hosted_shape 0019_dragons_and_winds_legendary.sql
 apply rvmj_hosted_shape 0020_game_history.sql
 apply rvmj_hosted_shape 0021_edit_and_delete_notable_win.sql
 apply rvmj_hosted_shape 0022_achievement_badges.sql
+apply rvmj_hosted_shape 0023_hand_badges.sql
 verify_database rvmj_hosted_shape
 assert_client_denied rvmj_hosted_shape anon
 assert_client_denied rvmj_hosted_shape authenticated
@@ -227,6 +229,7 @@ apply rvmj_supabase_baseline 0019_dragons_and_winds_legendary.sql
 apply rvmj_supabase_baseline 0020_game_history.sql
 apply rvmj_supabase_baseline 0021_edit_and_delete_notable_win.sql
 apply rvmj_supabase_baseline 0022_achievement_badges.sql
+apply rvmj_supabase_baseline 0023_hand_badges.sql
 verify_database rvmj_supabase_baseline
 assert_client_denied rvmj_supabase_baseline anon
 assert_client_denied rvmj_supabase_baseline authenticated
@@ -269,6 +272,7 @@ apply rvmj_standings 0019_dragons_and_winds_legendary.sql
 apply rvmj_standings 0020_game_history.sql
 apply rvmj_standings 0021_edit_and_delete_notable_win.sql
 apply rvmj_standings 0022_achievement_badges.sql
+apply rvmj_standings 0023_hand_badges.sql
 verify_database rvmj_standings
 "$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_standings \
   -f "$SCRIPT_DIR/standings_cases.sql" >/dev/null
@@ -421,6 +425,7 @@ apply rvmj_house 0019_dragons_and_winds_legendary.sql
 apply rvmj_house 0020_game_history.sql
 apply rvmj_house 0021_edit_and_delete_notable_win.sql
 apply rvmj_house 0022_achievement_badges.sql
+apply rvmj_house 0023_hand_badges.sql
 "$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_house \
   -f "$SCRIPT_DIR/house_cases.sql" >/dev/null
 
@@ -486,6 +491,7 @@ apply rvmj_chip_end 0019_dragons_and_winds_legendary.sql
 apply rvmj_chip_end 0020_game_history.sql
 apply rvmj_chip_end 0021_edit_and_delete_notable_win.sql
 apply rvmj_chip_end 0022_achievement_badges.sql
+apply rvmj_chip_end 0023_hand_badges.sql
 "$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_chip_end \
   -f "$SCRIPT_DIR/chip_end_cases.sql" >/dev/null
 
@@ -637,6 +643,7 @@ apply rvmj_races 0019_dragons_and_winds_legendary.sql
 apply rvmj_races 0020_game_history.sql
 apply rvmj_races 0021_edit_and_delete_notable_win.sql
 apply rvmj_races 0022_achievement_badges.sql
+apply rvmj_races 0023_hand_badges.sql
 "$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_races \
   -f "$SCRIPT_DIR/race_fixtures.sql" >/dev/null
 
@@ -790,6 +797,10 @@ done
 # 0022: achievement badges, worked out from game history; only the chosen slots are stored.
 "$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_races \
   -f "$SCRIPT_DIR/badge_cases.sql" >/dev/null
+# 0023: rare and uncommon hand badges, automatic order B. Reuses the badge_test helpers above.
+"$PG_BIN/psql" -X -v ON_ERROR_STOP=1 -h "$PG_SOCKET" -U postgres -d rvmj_races \
+  -f "$SCRIPT_DIR/hand_badge_cases.sql" >/dev/null
+# Role probes for all five badge functions, run after 0023 replaced two of them.
 for ROLE in anon authenticated; do
   assert_function_execute_denied_as rvmj_races "$ROLE" \
     "select * from player_badges(null)" \
